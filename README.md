@@ -3,7 +3,7 @@
 Windowsで動く翻訳中継アプリです。  
 Bergamotを使用した内蔵エンジンがありローカル翻訳ができます。  
 翻訳する文章は外部に送信しません。  
-訳文の言葉を置き換える辞書を作って使えます。　　
+訳文の言葉を置き換える辞書を作って使えます。   
 Beat Saberの用語(日本語)を変換する「Beat Saber 日本語.json」を同梱しています。
 
 私の制作したMyBeatSaberStats・MapMemo の翻訳エンジンとしても使用できます。  
@@ -26,7 +26,12 @@ Beat Saber の MyBeatSaberStats と MapMemo は、翻訳エンジンに「TinyHo
 
 ### MyBeatSaberStats・MapMemo から入れる
 
-MyBeatSaberStats の「TinyHonyakuRouter を導入」（英語の表示では「Install TinyHonyakuRouter」）、MapMemo の設定の「Install TinyHonyakuRouter」を押すと、確認の後に Windows 版の ZIP を `%LOCALAPPDATA%\TinyHonyakuRouter\app` に入れて起動します。入れた後のボタンは「TinyHonyakuRouter を起動」「Start TinyHonyakuRouter」になります。MyBeatSaberStats の導入処理には Python 3（`py.exe` と Tk）が要ります。MapMemo はゲームの中の画面で確認と進み具合を出します。
+MyBeatSaberStats の「TinyHonyakuRouter を導入」（英語の表示では「Install TinyHonyakuRouter」）、  
+MapMemo の設定の「Install TinyHonyakuRouter」を押すと、  
+確認の後に Windows 版の ZIP を `%LOCALAPPDATA%\TinyHonyakuRouter\app` に入れて起動します。  
+入れた後のボタンは「TinyHonyakuRouter を起動」「Start TinyHonyakuRouter」になります。  
+MyBeatSaberStats の導入処理には Python 3（`py.exe` と Tk）が要ります。  
+MapMemo はゲームの中の画面で確認と進み具合を出します。
 
 - 初めて入れたときに、ログイン時の自動起動を登録します（自分で解除した後は、入れ直しても登録し直しません）。
 - Windows の表示言語が日本語なら、「Beat Saber 日本語.json」辞書を辞書フォルダーへ写して選びます（一度だけ。後で「なし」や別の辞書にした選択は変えません）。
