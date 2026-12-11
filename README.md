@@ -1,7 +1,12 @@
 # TinyHonyakuRouter
 
-TinyHonyakuRouter（Tiny Honyaku Router）は、同じ PC の中で動く翻訳の中継アプリです。翻訳エンジンを次の4つから切り替えて使えます。
+Windowsで動く翻訳中継アプリです。
+Bergamotを使用した内蔵エンジンがありローカル翻訳ができます。
+翻訳する文章は外部に送信しません。
 
+私の制作したMyBeatSaberStats・MapMemo の翻訳エンジンとしても使用できます。
+
+## 現在対応している翻訳エンジン／翻訳アプリ
 - 内蔵（Bergamot）：英語→日本語と、スペイン語・フランス語・韓国語など 57 言語→英語（日本語へは英語を経由します）。アプリの中で動きます。
 - ctranslate2（OPUS-MT）：英語→日本語・日本語→英語・中国語→日本語。追加部品とモデルの配布元はまだ決まっておらず、今は Windows 版の ZIP だけでは使えません。
 - MTranServer：別に起動した MTranServer に依頼を送ります。
