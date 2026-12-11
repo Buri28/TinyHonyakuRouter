@@ -11,7 +11,7 @@ namespace TinyHonyakuRouter.Gui.Common
         public int Clicked = -1;
 
         public MessageDialog(IWin32Window owner, string title, string text, string informative, MessageBoxIcon icon,
-                             string[] buttons, int defaultButton, int escapeButton)
+                             string[] buttons, int defaultButton, int escapeButton, Control extra = null)
         {
             Text = title;
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -35,6 +35,7 @@ namespace TinyHonyakuRouter.Gui.Common
             var top = Ui.Row(picture, Ui.Grow(texts));
             picture.Anchor = AnchorStyles.Top | AnchorStyles.Left;
             Ui.Add(column, top);
+            if (extra != null) Ui.Add(column, extra);
             var items = new List<object> { null };
             for (var i = 0; i < buttons.Length; i++)
             {

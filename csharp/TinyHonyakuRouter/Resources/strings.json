@@ -207,6 +207,26 @@
   "ja": "終了",
   "en": "Quit"
  },
+ "tray.uninstall": {
+  "ja": "アンインストール",
+  "en": "Uninstall"
+ },
+ "uninstall.confirm": {
+  "ja": "TinyHonyakuRouter をアンインストールしますか？\n設定・辞書・共有モデルは保持されます。",
+  "en": "Uninstall TinyHonyakuRouter?\nYour settings, dictionaries, and shared models will be kept."
+ },
+ "uninstall.models": {
+  "ja": "TinyHonyakuRouter 専用のモデルと OPUS-MT ランタイムも削除する",
+  "en": "Also delete local models and the OPUS-MT runtime"
+ },
+ "uninstall.wait_failed": {
+  "ja": "TinyHonyakuRouter の終了を待てませんでした。",
+  "en": "TinyHonyakuRouter did not exit in time."
+ },
+ "uninstall.failed": {
+  "ja": "アンインストールを完了できませんでした。\n{error}",
+  "en": "Could not finish uninstalling.\n{error}"
+ },
  "tray.translate_clipboard": {
   "ja": "クリップボードを翻訳",
   "en": "Translate clipboard"

@@ -488,6 +488,72 @@ namespace TinyHonyakuRouter.Tests
             }
         }
 
+        public static void UninstallRemovesLocalModelsEvenWithoutDownloadRecords()
+        {
+            using (var scope = new DownloadScope())
+            {
+                var root = Path.Combine(AppEnv.SettingsDir, "models");
+                string Write(string folder, string name)
+                {
+                    Directory.CreateDirectory(folder);
+                    var path = Path.Combine(folder, name);
+                    File.WriteAllText(path, "test");
+                    return path;
+                }
+                var builtin = Path.Combine(root, Engines.BuiltinModel);
+                var builtinFile = Write(builtin, Engines.BuiltinFiles[0].Name);
+                var extra = Write(builtin, "notes.txt");
+                FakeBergamotModel("es");
+                var bergamot = BergamotModels.Folder("es");
+                var incomplete = BergamotModels.Folder("de");
+                Write(incomplete, BergamotModels.Find("de").Files[0].Name);
+                var opus = OpusModels.All.First();
+                var opusFolder = Path.Combine(root, opus.Name);
+                Write(opusFolder, opus.Files[0].Name);
+                var chinese = OpusModels.All.Single(model => model.Name == "opus-mt-zh-ja");
+                var chineseFolder = Path.Combine(root, chinese.Name);
+                foreach (var file in chinese.Files) Write(chineseFolder, file.Name);
+
+                var shared = Path.Combine(root, BergamotPair.ModelName("ru", "en"));
+                var sharedFile = Write(shared, BergamotModels.Find("ru").Files[0].Name);
+                Environment.SetEnvironmentVariable("TINYHONYAKUROUTER_MTRAN_MODEL_DIR", shared);
+                var custom = Path.Combine(EnvScope.Current.Root, "custom-models");
+                var customFile = Write(Path.Combine(custom, opus.Name), opus.Files[0].Name);
+                File.WriteAllText(Path.Combine(custom, BergamotModels.CatalogFile), "{\"pairs\":[{}]}");
+                Environment.SetEnvironmentVariable("TINYHONYAKUROUTER_OPUS_MT_DIR", custom);
+
+                ModelStorage.RemoveLocalModelData();
+
+                Check.True(!File.Exists(builtinFile), "existing builtin file removed");
+                Check.True(!Directory.Exists(bergamot), "old Bergamot model and manifest removed");
+                Check.True(!Directory.Exists(incomplete), "partial Bergamot model removed without reading the external catalog");
+                Check.True(!Directory.Exists(opusFolder), "old OPUS-MT model removed");
+                Check.True(!Directory.Exists(chineseFolder), "old Chinese OPUS-MT model and both vocabularies removed");
+                Check.True(File.Exists(sharedFile), "shared storage inside local root kept");
+                Check.True(File.Exists(customFile), "custom OPUS-MT folder kept");
+                Check.True(File.Exists(extra), "unrelated file kept");
+            }
+        }
+
+        public static void UninstallRemovesOpusRuntimeEvenWhenNoModelsRemain()
+        {
+            using (var scope = new DownloadScope())
+            {
+                var runtime = OpusRuntime.Folder;
+                var addons = Path.GetDirectoryName(Path.GetDirectoryName(runtime));
+                var unrelated = Path.Combine(addons, "notes.txt");
+                Directory.CreateDirectory(runtime);
+                File.WriteAllText(OpusRuntime.LibraryPath, "runtime");
+                File.WriteAllText(Path.Combine(runtime, "CTranslate2-LICENSE.txt"), "license");
+                File.WriteAllText(unrelated, "keep");
+
+                ModelStorage.RemoveLocalModelData();
+
+                Check.True(!Directory.Exists(Path.GetDirectoryName(runtime)), "runtime and its empty directories removed");
+                Check.True(File.Exists(unrelated), "other add-on files kept");
+            }
+        }
+
         public static void DownloadBuiltinNoMatchingRecord()
         {
             using (var scope = new DownloadScope())
@@ -602,19 +668,19 @@ namespace TinyHonyakuRouter.Tests
                 string Ids(List<DownloadOffer> offers) => string.Join(",", offers.Select(o => o.Id));
                 Check.Equal("builtin,opus-mt-en-ja,mtran:en_ja,ollama", Ids(ModelDownload.OffersFor("en", "ja")), "en→ja");
                 Check.Equal("opus-mt-ja-en,mtran:ja_en,ollama", Ids(ModelDownload.OffersFor("ja", "en")), "ja→en");
-                // zh→ja は opus-mt-zh-ja を先に、その後に英語を経由する組（簡体字→英と、英→日の各エンジン）
-                Check.Equal("opus-mt-zh-ja,bergamot-zh-Hans-en+builtin,bergamot-zh-Hans-en+opus-mt-en-ja,bergamot-zh-Hans-en+mtran:en_ja,"
+                // zh→ja は内蔵だけで訳せる組を先にする。
+                Check.Equal("bergamot-zh-Hans-en+builtin,opus-mt-zh-ja,bergamot-zh-Hans-en+opus-mt-en-ja,bergamot-zh-Hans-en+mtran:en_ja,"
                             + "bergamot-zh-Hans-en+ollama", Ids(ModelDownload.OffersFor("zh", "ja")), "zh→ja");
                 Check.Equal("ollama", Ids(ModelDownload.OffersFor("en", "ja", "ollama")), "named");
-                // メイン画面で選んでいるエンジンのモデルを先頭に（エンジンを省いた依頼だけ）
+                // メイン画面の選択は内蔵以外の候補の順に反映する。
                 Engines.Selection = ("ctranslate2", "opus-mt-en-ja");
                 try
                 {
-                    Check.Equal("opus-mt-en-ja,builtin,mtran:en_ja,ollama", Ids(ModelDownload.OffersFor("en", "ja")), "selected first");
+                    Check.Equal("builtin,opus-mt-en-ja,mtran:en_ja,ollama", Ids(ModelDownload.OffersFor("en", "ja")), "builtin before selected OPUS-MT");
                     Check.Equal("opus-mt-ja-en,mtran:ja_en,ollama", Ids(ModelDownload.OffersFor("ja", "en")), "selected first ja→en");
                     Check.Equal("ollama", Ids(ModelDownload.OffersFor("en", "ja", "ollama")), "named ignores selection");
                     Engines.Selection = ("ollama", Engines.OllamaModel);
-                    Check.Equal("ollama,builtin,opus-mt-en-ja,mtran:en_ja", Ids(ModelDownload.OffersFor("en", "ja")), "ollama first");
+                    Check.Equal("builtin,ollama,opus-mt-en-ja,mtran:en_ja", Ids(ModelDownload.OffersFor("en", "ja")), "builtin before selected Ollama");
                 }
                 finally { Engines.Selection = null; }
                 var mtranOffer = ModelDownload.OfferById("mtran:en_ja");
@@ -700,6 +766,22 @@ namespace TinyHonyakuRouter.Tests
                 dialog.Choose(dialog.Choices[2]);
                 Check.Equal("False,False,True", string.Join(",", dialog.Choices.Select(c => c.Checked)), "third");
                 Check.Equal("ollama", dialog.Chosen().Id, "chosen");
+            }
+        }
+
+        public static void DownloadChineseDialogSelectsBuiltinFirst()
+        {
+            using (var scope = new DownloadScope())
+            {
+                FakeEnJaModel(scope);
+                var offers = ModelDownload.OffersFor("zh", "ja");
+                var dialog = scope.Gui.Own(new DownloadConfirmDialog(offers));
+                dialog.Show();
+                Check.Equal("builtin / bergamot-zh-Hans-en", dialog.Choices[0].Text, "first choice");
+                Check.True(dialog.Choices[1].Text.StartsWith("ctranslate2 / opus-mt-zh-ja", StringComparison.Ordinal), "second choice");
+                Check.Equal("bergamot-zh-Hans-en", dialog.Chosen().Id, "initial selection");
+                dialog.Choices[1].PerformClick();
+                Check.Equal("opus-mt-zh-ja", dialog.Chosen().Id, "OPUS-MT remains selectable");
             }
         }
 

@@ -183,6 +183,16 @@ function New-WindowsRelease {
                 throw "The built bergamot\$name is not the checked CLD2 file"
             }
         }
+        # The uninstaller keeps any packaged path whose contents the user has since replaced.
+        $uninstall = [ordered]@{}
+        foreach ($file in $files) {
+            if ($file -ne "TinyHonyakuRouter.exe") {
+                $uninstall[$file] = (Get-FileHash -LiteralPath (Join-Path $app $file)).Hash.ToLowerInvariant()
+            }
+        }
+        $manifest = "TinyHonyakuRouter.package.json"
+        [IO.File]::WriteAllText((Join-Path $app $manifest), ($uninstall | ConvertTo-Json), [Text.UTF8Encoding]::new($false))
+        $files += $manifest
         New-ReleaseZip $Destination $app $files
         $expanded = ($files | ForEach-Object { (Get-Item -LiteralPath (Join-Path $app $_)).Length } | Measure-Object -Sum).Sum
         $exe = (Get-Item -LiteralPath (Join-Path $app "TinyHonyakuRouter.exe")).Length

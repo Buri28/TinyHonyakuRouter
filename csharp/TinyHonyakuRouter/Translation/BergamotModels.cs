@@ -115,16 +115,18 @@ namespace TinyHonyakuRouter.Translation
                     {
                         loaded = null;  // 壊れていれば埋め込みの一覧
                     }
-                    if (loaded == null || loaded.Count == 0)
-                    {
-                        using (var stream = typeof(BergamotModels).Assembly.GetManifestResourceStream("bergamot_models.json"))
-                        using (var reader = new StreamReader(stream, Encoding.UTF8))
-                            loaded = Parse(Json.Parse(reader.ReadToEnd()));
-                    }
+                    if (loaded == null || loaded.Count == 0) loaded = LoadBundledCatalog();
                     pairsFrom = local;
                     return pairs = loaded;
                 }
             }
+        }
+
+        internal static List<BergamotPair> LoadBundledCatalog()
+        {
+            using (var stream = typeof(BergamotModels).Assembly.GetManifestResourceStream("bergamot_models.json"))
+            using (var reader = new StreamReader(stream, Encoding.UTF8))
+                return Parse(Json.Parse(reader.ReadToEnd()));
         }
 
         /// <summary>取得のときに読んだ一覧を保存する（次からその一覧で訳せる言語を決める）。</summary>

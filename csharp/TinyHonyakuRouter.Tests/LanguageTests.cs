@@ -542,7 +542,9 @@ namespace TinyHonyakuRouter.Tests
                 var (message, progress) = RunDownload("bergamot-es-en");
                 Check.True(message.Contains("bergamot-es-en"), message);
                 var folder = BergamotModels.Folder("es");
-                Check.Equal("lex.50.50.esen.s2t.bin,manifest.json,model.esen.intgemm.alphas.bin,vocab.esen.spm", string.Join(",", FilesIn(folder)), "files");
+                Check.Equal("lex.50.50.esen.s2t.bin,manifest.json,model.esen.intgemm.alphas.bin,vocab.esen.spm",
+                    string.Join(",", FilesIn(folder).Where(name => !name.StartsWith(".thr-download-", StringComparison.Ordinal))), "files");
+                Check.Equal(3, FilesIn(folder).Count(name => name.StartsWith(".thr-download-", StringComparison.Ordinal)), "downloads recorded");
                 foreach (var pair in scope.Contents)
                     Check.True(File.ReadAllBytes(Path.Combine(folder, pair.Key)).SequenceEqual(pair.Value), "content " + pair.Key);
                 var load = BergamotModels.Ready("es");

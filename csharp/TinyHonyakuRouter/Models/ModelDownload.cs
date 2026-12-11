@@ -229,7 +229,7 @@ namespace TinyHonyakuRouter.Models
         /// <summary>offers_for：source → target を訳せるようにするモデル（409 の後の確認で並べる）。
         /// 手元の確認と /engines と同じ状態の確認だけをする（取得の依頼はしない）。engine を渡すとそのエンジンだけ。
         /// 英語を経由して訳す方向（〇〇語→ja、opus-mt-zh-ja の無い zh→ja）は、〇〇語→en と en→ja の足りないものをまとめて勧める
-        /// （engine は en→ja の段に使う）。zh は opus-mt-zh-ja を先に並べる。text は中国語の簡体字・繁体字を見分けるのに使う。</summary>
+        /// （engine は en→ja の段に使う）。取得するモデルが内蔵翻訳用だけの候補を先に並べる。text は中国語の簡体字・繁体字を見分けるのに使う。</summary>
         public static List<DownloadOffer> OffersFor(string source, string target, string engine = null, string text = null)
         {
             if (source == null || target == null) return new List<DownloadOffer>();
@@ -253,7 +253,7 @@ namespace TinyHonyakuRouter.Models
                     else offers.AddRange(DirectOffers("en", target, engine).Select(second => first == null ? second : Combine(first, second)));
                 }
             }
-            return offers;
+            return offers.OrderByDescending(offer => offer.Engine == "builtin").ToList();
         }
 
         static List<DownloadOffer> DirectOffers(string source, string target, string engine)
@@ -296,7 +296,7 @@ namespace TinyHonyakuRouter.Models
                 }
                 if (!installed && present) offers.Add(OllamaOffer());
             }
-            // エンジンを省いた依頼は、メイン画面で選んでいるエンジンのモデルを先頭に（ダイアログで最初から選ばれる）
+            // エンジンを省いた依頼では、同じ優先度の中でメイン画面で選んでいるエンジンを先にする。
             var selected = engine == null ? Engines.Selection?.Engine : null;
             if (selected != null)
                 offers = offers.Where(o => o.Engine == selected).Concat(offers.Where(o => o.Engine != selected)).ToList();

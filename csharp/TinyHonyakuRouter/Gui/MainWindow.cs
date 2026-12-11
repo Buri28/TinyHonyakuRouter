@@ -83,7 +83,8 @@ namespace TinyHonyakuRouter.Gui
         public readonly Bar CacheBar;
         public readonly NotifyIcon Tray;
         public readonly ContextMenuStrip TrayMenu;
-        readonly ToolStripMenuItem showAction, clipboardAction, registerStartup, unregisterStartup, quitAction;
+        Rectangle? trayWorkingArea;
+        readonly ToolStripMenuItem showAction, clipboardAction, registerStartup, unregisterStartup, uninstallAction, quitAction;
         readonly ToolTip tips = new ToolTip();
         // 使用量は別のスレッドで数える。変化（ほかのアプリの API の依頼も）は少しまとめ、続けて訳しても数えるのは1回にする。
         int cacheMeasureGeneration;
@@ -193,10 +194,12 @@ namespace TinyHonyakuRouter.Gui
             clipboardAction = new ToolStripMenuItem("", null, (s, e) => Quick.FromClipboard());
             registerStartup = new ToolStripMenuItem("", null, (s, e) => ChangeStartup(true));
             unregisterStartup = new ToolStripMenuItem("", null, (s, e) => ChangeStartup(false));
+            uninstallAction = new ToolStripMenuItem("", null, (s, e) => UninstallApp());
             quitAction = new ToolStripMenuItem("", null, (s, e) => QuitApp());
             TrayMenu.Items.AddRange(new ToolStripItem[] { showAction, clipboardAction, new ToolStripSeparator(), registerStartup, unregisterStartup,
-                                                      new ToolStripSeparator(), quitAction });
+                                                      new ToolStripSeparator(), uninstallAction, quitAction });
             TrayMenu.Opening += (s, e) => RefreshStartupActions();
+            TrayMenu.Opened += (s, e) => trayWorkingArea = Screen.FromRectangle(TrayMenu.Bounds).WorkingArea;
             // Qt の QMenu と同じく、左の画像の欄を出さず、行を高くする
             TrayMenu.ShowImageMargin = false;
             foreach (ToolStripItem item in TrayMenu.Items)
@@ -250,6 +253,7 @@ namespace TinyHonyakuRouter.Gui
             registerStartup.Text = I18n.Tr("tray.startup_register");
             unregisterStartup.Text = I18n.Tr("tray.startup_unregister");
             RefreshStartupActions();
+            uninstallAction.Text = I18n.Tr("tray.uninstall");
             quitAction.Text = I18n.Tr("tray.quit");
             Quick.Retranslate();
             ShowHotkeyState();
@@ -450,6 +454,47 @@ namespace TinyHonyakuRouter.Gui
         }
 
         // ---- トレイ
+
+        void UninstallApp()
+        {
+            var owner = Visible ? this : null;
+            var title = I18n.Tr("tray.uninstall");
+            var area = trayWorkingArea ?? Screen.FromPoint(Cursor.Position).WorkingArea;
+            var removeModels = new CheckBox { Text = I18n.Tr("uninstall.models"), AutoSize = true };
+            void ShowAtTray(MessageDialog dialog)
+            {
+                dialog.StartPosition = FormStartPosition.Manual;
+                dialog.TopMost = true;
+                dialog.Load += (s, e) =>
+                {
+                    dialog.PerformLayout();
+                    var margin = Ui.S(12);
+                    dialog.Location = new Point(Math.Max(area.Left, area.Right - dialog.Width - margin),
+                                                Math.Max(area.Top, area.Bottom - dialog.Height - margin));
+                };
+                dialog.ShowDialog(owner);
+            }
+            uninstallAction.Enabled = false;
+            try
+            {
+                using (var dialog = new MessageDialog(owner, title, I18n.Tr("uninstall.confirm"), null,
+                    MessageBoxIcon.Warning, new[] { title, I18n.Tr("settings.cancel") }, 1, 1, removeModels))
+                {
+                    ShowAtTray(dialog);
+                    if (dialog.Clicked != 0) return;
+                    WindowsUninstall.Start(Application.ExecutablePath, removeModels.Checked);
+                }
+                QuitApp();
+            }
+            catch (Exception error)
+            {
+                Log.Write("uninstall: " + error);
+                using (var dialog = new MessageDialog(owner, title, I18n.Tr("uninstall.failed", ("error", error.Message)),
+                    null, MessageBoxIcon.Error, new[] { I18n.Tr("dialog.close") }, 0, 0))
+                    ShowAtTray(dialog);
+            }
+            finally { uninstallAction.Enabled = true; }
+        }
 
         void RefreshStartupActions() => unregisterStartup.Enabled = WindowsStartup.Registered();
 

@@ -690,8 +690,39 @@ namespace TinyHonyakuRouter.Tests
             {
                 var window = Window(scope);
                 var texts = window.TrayMenu.Items.OfType<ToolStripMenuItem>().Select(item => item.Text);
-                Check.Equal("画面を表示|クリップボードを翻訳|ログイン時に自動起動|自動起動を解除|終了", string.Join("|", texts), "tray");
+                Check.Equal("画面を表示|クリップボードを翻訳|ログイン時に自動起動|自動起動を解除|アンインストール|終了",
+                    string.Join("|", texts), "tray");
                 Check.Equal(2, window.TrayMenu.Items.OfType<ToolStripSeparator>().Count(), "separators");
+            }
+        }
+
+        public static void WindowTrayUninstallConfirmationAppearsAtBottomRight()
+        {
+            using (var scope = new GuiScope())
+            {
+                var window = Window(scope);
+                var area = Screen.PrimaryScreen.WorkingArea;
+                window.TrayMenu.Show(new Point(area.Right - 1, area.Bottom - 1));
+                var uninstall = window.TrayMenu.Items.OfType<ToolStripMenuItem>()
+                    .Single(item => item.Text == I18n.Tr("tray.uninstall"));
+                Rectangle? bounds = null;
+                bool topMost = false;
+                EventHandler cancel = (s, e) =>
+                {
+                    var dialog = Application.OpenForms.OfType<MessageDialog>().FirstOrDefault(form => form.Visible);
+                    if (dialog == null) return;
+                    bounds = dialog.Bounds;
+                    topMost = dialog.TopMost;
+                    ((Button)dialog.CancelButton).PerformClick();
+                };
+                Application.Idle += cancel;
+                try { uninstall.PerformClick(); }
+                finally { Application.Idle -= cancel; }
+
+                Check.True(bounds.HasValue && area.Contains(bounds.Value), "confirmation stays in the work area");
+                Check.Equal(Ui.S(12), area.Right - bounds.Value.Right, "right edge");
+                Check.Equal(Ui.S(12), area.Bottom - bounds.Value.Bottom, "bottom edge");
+                Check.True(topMost, "confirmation stays above other windows");
             }
         }
 

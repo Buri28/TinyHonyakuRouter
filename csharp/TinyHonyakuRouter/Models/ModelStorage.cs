@@ -200,6 +200,8 @@ namespace TinyHonyakuRouter.Models
                 {
                     var path = Path.Combine(folder, name);
                     if (DiskEntry(path, true, false) != null) File.Delete(path);
+                    var record = Path.Combine(folder, DownloadRecordPrefix + name);
+                    if (WindowsUninstall.FileIsSafe(record)) File.Delete(record);
                 }
                 ModelDownload.RemoveLeftovers(folder);
                 if (!Directory.EnumerateFileSystemEntries(folder).Any()) Directory.Delete(folder);
@@ -263,6 +265,98 @@ namespace TinyHonyakuRouter.Models
             try { return string.Equals(Path.GetFullPath(a).TrimEnd('\\'), Path.GetFullPath(b).TrimEnd('\\'), StringComparison.OrdinalIgnoreCase); }
             catch (Exception) { return a == b; }
         }
+
+        const string DownloadRecordPrefix = ".thr-download-";
+
+        /// <summary>アンインストール時に、専用フォルダー内のモデルと OPUS-MT の追加部品を消す。</summary>
+        public static void RemoveLocalModelData()
+        {
+            RemoveLocalModels();
+
+            var runtime = Path.GetFullPath(OpusRuntime.Folder);
+            if (!WindowsUninstall.DirectoryIsSafe(runtime)) return;
+            // 追加部品の ZIP は DLL とライセンス文書で構成される。
+            DeleteSafeFile(Path.Combine(runtime, OpusRuntime.LibraryName));
+            foreach (var license in Directory.GetFiles(runtime, "*-LICENSE.txt"))
+                if (Path.GetFileName(license).EndsWith("-LICENSE.txt", StringComparison.OrdinalIgnoreCase))
+                    DeleteSafeFile(license);
+
+            WindowsUninstall.RemoveEmptyDirectory(runtime);
+            var opus = Path.GetDirectoryName(runtime);
+            WindowsUninstall.RemoveEmptyDirectory(opus);
+            WindowsUninstall.RemoveEmptyDirectory(Path.GetDirectoryName(opus));
+        }
+
+        static void RemoveLocalModels()
+        {
+            var root = Path.GetFullPath(Path.Combine(AppEnv.SettingsDir, "models"));
+            if (!WindowsUninstall.DirectoryIsSafe(root)) return;
+
+            var customOpus = AppEnv.OpusFolder("");
+            var mtran = AppEnv.MtranModelRoot;
+            var folders = Directory.GetDirectories(root);
+            var external = new[] { mtran, Path.Combine(mtran, "en_ja"), Path.Combine(mtran, "ja_en"),
+                                   OllamaModelDir, AppEnv.BergamotFixedDir }
+                .Where(path => path != null);
+            if (!SamePath(customOpus, root))
+            {
+                external = external.Concat(new[] { customOpus })
+                    .Concat(folders.Select(folder => Path.Combine(customOpus, Path.GetFileName(folder))));
+            }
+            var protectedPaths = external.Select(WindowsUninstall.RealDirectory).ToArray();
+            var localRoot = WindowsUninstall.RealDirectory(root);
+            List<BergamotPair> bundled = null;
+            foreach (var folder in folders)
+            {
+                if (!WindowsUninstall.DirectoryIsSafe(folder)) continue;
+                var name = Path.GetFileName(folder);
+                var real = Path.Combine(localRoot, name);
+                if (protectedPaths.Any(path => Inside(real, path) || Inside(path, real))) continue;
+
+                var opus = OpusModels.All.SingleOrDefault(model => string.Equals(model.Name, name, StringComparison.OrdinalIgnoreCase));
+                IEnumerable<string> files;
+                if (string.Equals(name, Engines.BuiltinModel, StringComparison.OrdinalIgnoreCase))
+                    files = Engines.BuiltinFiles.Select(file => file.Name);
+                else if (opus != null)
+                    files = opus.Files.Select(file => file.Name);
+                else if (name.StartsWith("bergamot-", StringComparison.OrdinalIgnoreCase)
+                         && name.EndsWith("-en", StringComparison.OrdinalIgnoreCase) && name.Length > "bergamot--en".Length)
+                {
+                    var from = name.Substring("bergamot-".Length, name.Length - "bergamot--en".Length);
+                    var manifestPath = Path.Combine(folder, BergamotModels.ManifestFile);
+                    var manifest = WindowsUninstall.FileIsSafe(manifestPath) ? BergamotModels.ReadManifest(folder) : null;
+                    if (manifest.HasValue)
+                        files = manifest.Value.Files.Select(file => file.Name).Concat(new[] { BergamotModels.ManifestFile });
+                    else
+                    {
+                        if (bundled == null) bundled = BergamotModels.LoadBundledCatalog();
+                        var pair = bundled.FirstOrDefault(model => string.Equals(model.From, from, StringComparison.OrdinalIgnoreCase));
+                        if (pair == null) continue;
+                        files = pair.Files.Select(file => file.Name);
+                    }
+                }
+                else continue;
+
+                foreach (var file in files.Distinct(StringComparer.OrdinalIgnoreCase))
+                {
+                    if (!BergamotModels.IsSafeName(file) || file.EndsWith(".", StringComparison.Ordinal)) continue;
+                    DeleteSafeFile(Path.Combine(folder, file));
+                    DeleteSafeFile(Path.Combine(folder, DownloadRecordPrefix + file));
+                }
+                WindowsUninstall.RemoveEmptyDirectory(folder);
+            }
+            WindowsUninstall.RemoveEmptyDirectory(root);
+        }
+
+        static bool Inside(string path, string folder) =>
+            (path.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar).StartsWith(
+                folder.TrimEnd(Path.DirectorySeparatorChar) + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase);
+
+        static void DeleteSafeFile(string path)
+        {
+            if (WindowsUninstall.FileIsSafe(path)) File.Delete(path);
+        }
+
 
         /// <summary>format_model_size：1024 ごとの単位（B・KiB・MiB・GiB・TiB）。</summary>
         public static string FormatSize(long size)
