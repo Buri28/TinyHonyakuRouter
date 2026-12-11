@@ -131,7 +131,7 @@ namespace TinyHonyakuRouter.Tests
             public readonly string MtranDir = Path.Combine(EnvScope.Current.Root, "mtran");
             public Dictionary<string, byte[]> Contents = new Dictionary<string, byte[]>();
 
-            // OPUS-MT の取得元（無いと ctranslate2 の取得案を出さない。OpusOffersNeedADownloadSource）。中身は使わない。
+            // OPUS-MT の取得元は試験用のフォルダーにする（既定の GitHub のリリースへ取りに行かない）。中身は使わない。
             // Ollama の exe は無いことにする（利用者の PC に入っているかで結果を変えない）。
             public DownloadScope()
             {

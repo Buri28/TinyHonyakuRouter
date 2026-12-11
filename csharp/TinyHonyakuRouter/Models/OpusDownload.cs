@@ -11,12 +11,30 @@ namespace TinyHonyakuRouter.Models
     {
         public const string OpusAddonId = "opus-mt-runtime";
         public const string OpusArchiveName = "TinyHonyakuRouter-OPUS-MT-win-x64-v1.zip";
-        static string OpusSource => AppEnv.Get("OPUS_MT_SOURCE") ?? Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "opus-mt");
+        /// <summary>既定の取得元：GitHub のリリース（タグ opus-mt-v1）。添付ファイルはフォルダーを持てないので、
+        /// モデルのファイルは「モデル名.ファイル名」の名前で置く（OpusAssetName）。</summary>
+        public const string OpusReleaseUrl = "https://github.com/Buri28/TinyHonyakuRouter/releases/download/opus-mt-v1";
 
-        /// <summary>追加部品とモデルの取得元があるか。Windows 版の ZIP に opus-mt は入らない（別配布）ので、環境変数
-        /// TINYHONYAKUROUTER_OPUS_MT_SOURCE も exe の隣の opus-mt も無ければ、取得の候補に出さない（押しても必ず失敗するため）。</summary>
-        public static bool OpusSourceAvailable =>
-            !string.IsNullOrEmpty(AppEnv.Get("OPUS_MT_SOURCE")) || File.Exists(Path.Combine(OpusSource, OpusArchiveName));
+        /// <summary>取得元。環境変数 TINYHONYAKUROUTER_OPUS_MT_SOURCE（フォルダーか URL）、exe の隣の opus-mt（追加部品の
+        /// ZIP があるとき）、既定の GitHub のリリースの順に使う。</summary>
+        public static string OpusSource
+        {
+            get
+            {
+                var env = AppEnv.Get("OPUS_MT_SOURCE");
+                if (!string.IsNullOrEmpty(env)) return env;
+                var local = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "opus-mt");
+                return File.Exists(Path.Combine(local, OpusArchiveName)) ? local : OpusReleaseUrl;
+            }
+        }
+
+        /// <summary>追加部品とモデルの取得元があるか（既定の GitHub のリリースがあるので常にある）。</summary>
+        public static bool OpusSourceAvailable => !string.IsNullOrEmpty(OpusSource);
+
+        /// <summary>モデルのファイルの取得元での名前。フォルダーの取得元は「モデル名/ファイル名」、URL の取得元は
+        /// 「モデル名.ファイル名」（GitHub のリリースの添付ファイルはフォルダーを持てないため）。</summary>
+        public static string OpusAssetName(string source, string model, string file) =>
+            Path.IsPathRooted(source) ? model + "/" + file : model + "." + file;
 
         static DownloadOffer OpusOffer(OpusModels model)
         {
@@ -90,7 +108,7 @@ namespace TinyHonyakuRouter.Models
                 {
                     Directory.CreateDirectory(prepared);
                     foreach (var file in model.Files)
-                        done = CopyOpusFile(model.Name + "/" + file.Name, Path.Combine(prepared, file.Name),
+                        done = CopyOpusFile(OpusAssetName(OpusSource, model.Name, file.Name), Path.Combine(prepared, file.Name),
                             file.Size, file.Hash, done, total, progress, cancel);
                 }
                 cancel.Check();

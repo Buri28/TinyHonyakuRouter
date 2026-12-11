@@ -400,7 +400,8 @@ class ContractTests(Base):
         # en→ja も無ければ、まとめた取得案（〇〇語→en ＋ en→ja。並びは en→ja の取得案と同じ）
         self.ollama_installed = False
         status, data = server.call("/download?source=es&target=ja", headers=headers)
-        self.assertEqual([d["id"] for d in data["downloads"]], ["bergamot-es-en+ollama", "bergamot-es-en+builtin", "bergamot-es-en+mtran:en_ja"])
+        self.assertEqual([d["id"] for d in data["downloads"]], ["bergamot-es-en+ollama", "bergamot-es-en+builtin",
+                                                          "bergamot-es-en+opus-mt-en-ja", "bergamot-es-en+mtran:en_ja"])
         self.assertEqual(data["downloads"][1]["model"], "bergamot-es-en + bergamot-en-ja")
 
     def test_engine_errors(self):

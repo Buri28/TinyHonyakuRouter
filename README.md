@@ -1,16 +1,18 @@
 # TinyHonyakuRouter
 
-Windowsで動く翻訳中継アプリです。  
-Bergamotを使用した内蔵エンジンがありローカル翻訳ができます。  
-翻訳する文章は外部に送信しません。  
-訳文の言葉を置き換える辞書を作って使えます。   
+Windowsで動く翻訳中継アプリです。\
+Bergamotを使用した内蔵エンジンがありローカル翻訳ができます。\
+翻訳する文章は外部に送信しません。\
+訳文の言葉を置き換える辞書を作って使えます。\
 Beat Saberの用語(日本語)を変換する「Beat Saber 日本語.json」を同梱しています。
 
-私の制作したMyBeatSaberStats・MapMemo の翻訳エンジンとしても使用できます。  
+私の制作したMyBeatSaberStats・MapMemo の翻訳エンジンとしても使用できます。
 
 ## 対応している翻訳エンジン／翻訳アプリ
+
 - 内蔵（Bergamot）：英語→日本語と、スペイン語・フランス語・韓国語など 57 言語→英語（日本語へは英語を経由します）。アプリの中で動きます。
-- ctranslate2（OPUS-MT）：英語→日本語・日本語→英語・中国語→日本語。追加部品とモデルの配布元はまだ決まっておらず、今は Windows 版の ZIP だけでは使えません。
+- ctranslate2（OPUS-MT）：英語→日本語・日本語→英語・中国語→日本語。\
+  追加部品とモデルは、使うときに GitHub のリリース（`opus-mt-v1`）からダウンロードします。
 - MTranServer：別に起動した MTranServer に依頼を送ります。
 - Ollama：別に起動した Ollama の translategemma:4b に依頼を送ります。
 
@@ -26,11 +28,11 @@ Beat Saber の MyBeatSaberStats と MapMemo は、翻訳エンジンに「TinyHo
 
 ### MyBeatSaberStats・MapMemo から入れる
 
-MyBeatSaberStats の「TinyHonyakuRouter を導入」（英語の表示では「Install TinyHonyakuRouter」）、  
-MapMemo の設定の「Install TinyHonyakuRouter」を押すと、  
-確認の後に Windows 版の ZIP を `%LOCALAPPDATA%\TinyHonyakuRouter\app` に入れて起動します。  
-入れた後のボタンは「TinyHonyakuRouter を起動」「Start TinyHonyakuRouter」になります。  
-MyBeatSaberStats の導入処理には Python 3（`py.exe` と Tk）が要ります。  
+MyBeatSaberStats の「TinyHonyakuRouter を導入」（英語の表示では「Install TinyHonyakuRouter」）、\
+MapMemo の設定の「Install TinyHonyakuRouter」を押すと、\
+確認の後に Windows 版の ZIP を `%LOCALAPPDATA%\TinyHonyakuRouter\app` に入れて起動します。\
+入れた後のボタンは「TinyHonyakuRouter を起動」「Start TinyHonyakuRouter」になります。\
+MyBeatSaberStats の導入処理には Python 3（`py.exe` と Tk）が要ります。\
 MapMemo はゲームの中の画面で確認と進み具合を出します。
 
 - 初めて入れたときに、ログイン時の自動起動を登録します（自分で解除した後は、入れ直しても登録し直しません）。
@@ -38,17 +40,30 @@ MapMemo はゲームの中の画面で確認と進み具合を出します。
 
 ### ZIP を手で展開する
 
-1. リリースページ（https://github.com/Buri28/TinyHonyakuRouter/releases ）から `Windows-TinyHonyakuRouter-<版>.zip` を取得し、フォルダーにすべて展開します。
+1. [リリースページ](https://github.com/Buri28/TinyHonyakuRouter/releases)から `Windows-TinyHonyakuRouter-<版>.zip` を取得し、フォルダーにすべて展開します。
 2. `TinyHonyakuRouter.exe` を起動します。
 3. ログイン時に起動したいときは、トレイのアイコンを右クリックして「ログイン時に自動起動」を選びます。
 
-手で展開した場合、辞書は自動では選ばれません。ZIP の中の `dictionaries\Beat Saber 日本語.json` を使うときは、下の「辞書」のとおり辞書フォルダーに置いて選びます。
+手で展開した場合、辞書は自動では選ばれません。\
+同梱の `dictionaries\Beat Saber 日本語.json` を使うには、[辞書](#辞書)の手順で追加します。
 
-更新はメインウィンドウの「v<版> · 更新」に手順が出ます。新しい ZIP を別のフォルダーに展開し、古いほうをトレイから「終了」して、新しい exe を起動します。自動起動を使っているときは、新しいほうのトレイから「ログイン時に自動起動」を選び直します。MyBeatSaberStats・MapMemo から入れたものは `%LOCALAPPDATA%\TinyHonyakuRouter\app` にあり、MyBeatSaberStats・MapMemo のボタンはここの exe を起動します。
+### 更新する
+
+更新手順はメインウィンドウの「v<版> · 更新」にも表示されます。
+
+1. 新しい ZIP を別のフォルダーに展開します。
+2. 古い版をトレイから「終了」し、新しい `TinyHonyakuRouter.exe` を起動します。
+3. 自動起動を使っている場合は、新しい版のトレイから「ログイン時に自動起動」を選び直します。
+
+MyBeatSaberStats・MapMemo の起動ボタンは、導入先の `%LOCALAPPDATA%\TinyHonyakuRouter\app` にある exe を開きます。
 
 ## モデル
 
-ZIP には翻訳のモデルを入れていません。初めて翻訳するときにモデルが無ければ、確認のウィンドウにモデル名・取得元・見込み容量・保存先が出ます。「ダウンロード」を押したときだけ、配布元から取得します。「モデル管理」の未ダウンロードの行の「ダウンロード」からも取得できます。API の依頼だけでは取得しません。
+ZIP に翻訳モデルは同梱していません。
+必要なモデルが無ければ、確認ウィンドウにモデル名・取得元・見込み容量・保存先が表示されます。
+
+「ダウンロード」を押したときだけ取得します。「モデル管理」の未ダウンロードの行からも取得できます。\
+API の依頼だけでは取得しません。
 
 | エンジン | 保存先 |
 | --- | --- |
@@ -58,41 +73,122 @@ ZIP には翻訳のモデルを入れていません。初めて翻訳すると�
 | MTranServer | MTranServer のモデルフォルダー（既定 `%USERPROFILE%\.config\mtran\models`） |
 | Ollama | Ollama が管理するフォルダー |
 
-ctranslate2 は配布元がまだ決まっていないため、Windows 版の ZIP だけではダウンロードの候補に出ません（環境変数 `TINYHONYAKUROUTER_OPUS_MT_SOURCE` に取得元を指定したときか、exe の隣に `opus-mt\TinyHonyakuRouter-OPUS-MT-win-x64-v1.zip` があるときだけ出ます）。MTranServer と Ollama は、それぞれ別に入れて起動しておきます。
+ctranslate2 の追加部品とモデルは、承認すると [GitHub のリリース（opus-mt-v1）](https://github.com/Buri28/TinyHonyakuRouter/releases/tag/opus-mt-v1) から取得します。
+
+MTranServer と Ollama を使う場合は、それぞれ別に入れて起動しておきます。
 
 ## 使い方
 
-- **メインウィンドウ**：エンジン・モデル・翻訳方向を選び、原文を入れて「翻訳」を押すと、「訳文・エラー」に結果が出ます。ほかのアプリ（MyBeatSaberStats・MapMemo など）からのエンジンを指定しない依頼も、ここで選んでいるエンジンで訳します（モデルは翻訳元の言語に合うものを使います）。選んだものは次の起動でも残ります。「停止」「起動」で翻訳 API の待ち受けを切り替えます。
-- **トレイ**：ウィンドウの × でトレイにしまいます。トレイのアイコンを右クリックすると「画面を表示」「クリップボードを翻訳」「ログイン時に自動起動」「自動起動を解除」（登録していないときは押せません）「終了」があります。
-- **ホットキー翻訳**：ほかのアプリで文字を選んで Ctrl+Alt+T を押すと、カーソルのそばの小さなウィンドウに訳文が出ます。日本語の文は英語に、それ以外の文は日本語に訳します。使うエンジンはメインウィンドウで選んでいるものです（その翻訳方向のモデルが無ければ、ほかの使えるエンジンに任せます）。
-- **辞書**：メインウィンドウの「辞書」で、訳文の言葉を置き換える辞書を選びます。「新規作成」「編集」で作って直せます。辞書フォルダーは `%USERPROFILE%\.config\tinyhonyakurouter\dictionaries` で、「辞書フォルダー」で開けます。ファイルを置いたら「辞書を更新」を押します。
-- **同梱の辞書の更新**：辞書フォルダーに「Beat Saber 日本語.json」があれば、新しい版に入れ替えて起動したときに、同梱の辞書で増えた語だけを末尾に足します（自分で消した語は戻しません）。既にある語の訳は変えませんが、配布側が訳の誤りを直した語だけは、同梱の訳で1回置き換えます。置き換えてほしくない語は、「編集」の「保護」にチェックを付けます。
-- **キャッシュ**：同じ依頼の訳は保存しておき、次からはエンジンを呼ばずに返します。「キャッシュ」欄で使う／使わない・容量上限を変え、「消去」で全部消せます。
-- **設定**：「⚙ 設定」で表示言語（自動（OS に従う）・日本語・English）と、ホットキー翻訳を使うかどうかと、そのキーを変えられます。
-- 設定・辞書・キャッシュは `%USERPROFILE%\.config\tinyhonyakurouter` にあります。アプリのフォルダーを入れ替えても残ります。
+### メインウィンドウ
+
+エンジン・モデル・翻訳方向を選び、原文を入れて「翻訳」を押します。\
+結果は「訳文・エラー」に表示されます。選んだ内容は次回の起動時にも引き継がれます。
+
+ほかのアプリからエンジンを指定せずに依頼された場合も、ここで選んだエンジンを使います。モデルは翻訳元の言語に合わせて選びます。\
+「停止」「起動」で翻訳 API の待ち受けを切り替えます。
+
+### トレイとホットキー
+
+ウィンドウの × を押すとトレイにしまいます。トレイアイコンを右クリックすると、次の操作ができます。
+
+- 「画面を表示」
+- 「クリップボードを翻訳」
+- 「ログイン時に自動起動」
+- 「自動起動を解除」（登録しているときのみ）
+- 「終了」
+
+ほかのアプリで文字を選んで **Ctrl+Alt+T** を押すと、カーソルのそばに訳文が出ます。日本語は英語に、それ以外は日本語に訳します。
+
+メインウィンドウで選んだエンジンを使います。選んだエンジンにその翻訳方向のモデルが無ければ、ほかの使えるエンジンに切り替えます。
+
+### 辞書
+
+メインウィンドウの「辞書」で、訳文の言葉を置き換える辞書を選べます。「新規作成」「編集」で辞書を作成・変更できます。
+
+同梱の辞書など、既存のファイルを使う場合は次の手順で追加します。
+
+1. 「辞書フォルダー」を押して `%USERPROFILE%\.config\tinyhonyakurouter\dictionaries` を開きます。
+2. 辞書ファイルをフォルダーに置き、「辞書を更新」を押します。
+3. メインウィンドウの「辞書」で追加したファイルを選びます。
+
+辞書フォルダーに「Beat Saber 日本語.json」がある場合、新しい版を起動すると、同梱の辞書で増えた語が末尾に追加されます。自分で消した語は戻りません。
+
+既存の訳は、配布側が誤訳を修正した項目に限り、同梱の訳に一度置き換わります。自分の訳を残したい項目は「編集」の「保護」にチェックを付けます。
+
+### キャッシュと設定
+
+同じ依頼の訳はキャッシュに保存し、次回からはエンジンを呼ばずに返します。
+「キャッシュ」欄で有効・無効と容量上限を設定でき、「消去」で保存済みの訳をすべて消せます。
+
+「⚙ 設定」では表示言語（自動・日本語・English）と、ホットキー翻訳の有効・無効やキーの割り当てを変更できます。表示言語が「自動」の場合は OS の設定に従います。
+
+設定・辞書・キャッシュは `%USERPROFILE%\.config\tinyhonyakurouter` にあります。アプリのフォルダーを入れ替えても残ります。
 
 ## 翻訳 API
 
-待ち受けは `http://127.0.0.1:8766`（同じ PC からだけ）です。
+待ち受けは `http://127.0.0.1:8766` です。同じ PC からアクセスできます。
 
-- `GET /health`：動いているかの確認。`{"ok": true, "service": "tinyhonyakurouter"}` を返します。
-- `GET /engines`：各エンジンのモデル・翻訳方向・使えるか（`available`）・使えない理由（`error`）と、メインウィンドウで選んでいるエンジンとモデル（`default`。未選択は `null`。実際の翻訳では、モデルは翻訳元の言語に合うものに替わります）を返します。
-- `POST /translate`：翻訳します。`source`（`en`・`ja`・`zh`・`auto`、または `es`・`fr`・`de`・`ru`・`ko` など Mozilla のモデルがある言語のコード）、`target`（`en`・`ja`）、`text` が必須です。`engine` と `model` は両方を指定するか、両方を省きます。省くとメインウィンドウで選んでいるエンジンを使います。
+- `GET /health` は動作確認用です。`{"ok": true, "service": "tinyhonyakurouter"}` を返します。
+- `GET /engines` は各エンジンのモデル・翻訳方向・利用可否（`available`）・利用できない理由（`error`）を返します。\
+  `default` はメインウィンドウで選んでいるエンジンとモデルです。未選択なら `null` です。実際の翻訳では、翻訳元の言語に合うモデルを使います。
+- `POST /translate` は翻訳を実行します。
 
-PowerShell の例：
+`POST /translate` の必須項目は次の3つです。
+
+| 項目 | 指定する値 |
+| --- | --- |
+| `source` | `en`、`ja`、`zh`、`auto`、または `es`・`fr`・`de`・`ru`・`ko` など Mozilla のモデルがある言語のコード |
+| `target` | `en` または `ja` |
+| `text` | 原文 |
+
+`engine` と `model` は両方を指定するか、両方を省きます。省くとメインウィンドウで選んでいるエンジンを使います。
+
+### PowerShell から翻訳する
 
 ```powershell
-$body = @{source='auto'; target='ja'; text='The sky is blue.'} | ConvertTo-Json
-Invoke-RestMethod 'http://127.0.0.1:8766/translate' -Method Post -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
+$body = @{
+    source = 'auto'
+    target = 'ja'
+    text = 'The sky is blue.'
+} | ConvertTo-Json
+
+Invoke-RestMethod 'http://127.0.0.1:8766/translate' `
+    -Method Post `
+    -ContentType 'application/json; charset=utf-8' `
+    -Body ([Text.Encoding]::UTF8.GetBytes($body))
 ```
 
 内蔵翻訳のモデルが入っていれば、次のように返ります。
 
 ```json
-{"translation": "空は青い。", "engine": "builtin", "model": "bergamot-en-ja", "source": "en", "cached": false}
+{
+  "translation": "空は青い。",
+  "engine": "builtin",
+  "model": "bergamot-en-ja",
+  "source": "en",
+  "cached": false
+}
 ```
 
-`source` は実際に使った翻訳元の言語（`auto` なら判定した言語）、`cached` はキャッシュから返したら `true` です。英語・日本語・中国語以外の文は、英語へは〇〇語→英語のモデルで、日本語へは英語を経由して訳し、`pivot` に〇〇語→英語の段のエンジン・モデルを返します（`engine`・`model` は英語→日本語の段のもの）。〇〇語→英語のモデルが無ければ 409、モデルの無い言語は 422 です。`source` が `auto` で翻訳先と同じ言語と判定したときは、原文をそのまま返します（`engine`・`model` は `null`）。失敗すると `error` に理由が入り、状態コードは 400（依頼の誤り）・409（使えるエンジンやモデルが無い）・422（選んだエンジン・翻訳方向・辞書では訳せない）・502（エンジンや辞書の処理に失敗した）・503（内蔵翻訳・ctranslate2 が別の依頼を処理中）になります。
+`source` は実際に使った翻訳元の言語です。`auto` を指定した場合は判定した言語を返します。\
+`cached` はキャッシュから返した場合に `true` になります。
+
+英語・日本語・中国語以外の文は、翻訳元の言語からまず英語に訳します。
+日本語に訳す場合は、続けて英語から日本語に翻訳します。`pivot` に最初の翻訳のエンジンとモデルが入り、`engine` と `model` には英語から日本語への翻訳に使ったものが入ります。
+
+`source` に `auto` を指定し、翻訳先と同じ言語だと判定した場合は、原文をそのまま返します。このとき `engine` と `model` は `null` です。
+
+### エラー
+
+失敗すると、`error` に理由が入ります。
+
+| 状態コード | 理由 |
+| --- | --- |
+| 400 | 依頼の形式や指定に誤りがある |
+| 409 | 使えるエンジンやモデルが無い（翻訳元から英語に訳すモデルが未取得の場合を含む） |
+| 422 | 選んだエンジン・翻訳方向・辞書では訳せない、または対応モデルが無い言語 |
+| 502 | エンジンや辞書の処理に失敗した |
+| 503 | 内蔵翻訳または ctranslate2 が別の依頼を処理中 |
 
 ## ライセンス
 
