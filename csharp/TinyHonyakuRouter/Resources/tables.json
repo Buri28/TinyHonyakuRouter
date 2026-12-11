@@ -1,0 +1,96 @@
+{
+ "opus_models": [
+  {
+   "model": "opus-mt-en-ja",
+   "pair": [
+    "en",
+    "ja"
+   ],
+   "files": {
+    "config.json": [
+     231,
+     "95dabd564e6abdb470e95f9106766647d8dc59e1bc2a1517d292c0cee5ca5812"
+    ],
+    "model.bin": [
+     82713357,
+     "b363271eb46dd0a2e1017a82152818497d95e4860629b8e6d7ac51a1fe5154c0"
+    ],
+    "shared_vocabulary.json": [
+     1452550,
+     "10f4222660c80f3826d263c357edcaf5ecb498c9fee1e176019b16908917a5e0"
+    ],
+    "source.spm": [
+     807923,
+     "e3fd0f2a618eaf9d0216d869b5904af7af2db87d2c561745f4cc21e363be4a75"
+    ],
+    "target.spm": [
+     834449,
+     "c157a6b3846478cfbf2b1e2f652e6b62b6f0e9c667fda108ba8bf0ff67d75317"
+    ]
+   }
+  },
+  {
+   "model": "opus-mt-ja-en",
+   "pair": [
+    "ja",
+    "en"
+   ],
+   "files": {
+    "config.json": [
+     223,
+     "8f6496adfc930cbfecbe8281112197705c488fab47d34b4829b06d7f478909af"
+    ],
+    "model.bin": [
+     77339474,
+     "7b0ff2195d9a793d4ee4c35b2f8f5131414850876e1bce920da8b130bfe1e121"
+    ],
+    "shared_vocabulary.json": [
+     1208862,
+     "c6e7f9988e5fe15c59ed331ce2d7c3dd551e70add8efc09f839f5a48168da4d6"
+    ],
+    "source.spm": [
+     781853,
+     "d0b5c3b10b5959f056ff2c86e2f2356129242ff1fc72d3a4a34d6a8c0eee4e57"
+    ],
+    "target.spm": [
+     801883,
+     "35d89c704e270d441fade716a3931d49c43179400682edcca7f180694982a2f6"
+    ]
+   }
+  },
+  {
+   "model": "opus-mt-zh-ja",
+   "pair": [
+    "zh",
+    "ja"
+   ],
+   "files": {
+    "config.json": [
+     231,
+     "95dabd564e6abdb470e95f9106766647d8dc59e1bc2a1517d292c0cee5ca5812"
+    ],
+    "model.bin": [
+     218915789,
+     "54de5bed49ffd159cfcf06d1d74e6346f613fcf0c3d029a8c246b9afafe16b82"
+    ],
+    "source_vocabulary.json": [
+     589129,
+     "e7db0ec2d1f70a95469b5019c1fc6fdadc9c7939f15d8533c0f49470485e9664"
+    ],
+    "target_vocabulary.json": [
+     757646,
+     "544158107c49433df9f6fbdab47ce5ad590a870994161467568074ff54ceea85"
+    ],
+    "source.spm": [
+     719585,
+     "ccc8f70bef6e04fc6a57119b2a4a59556d5c5b9f9f04b88be2f0656c6d7d192d"
+    ],
+    "target.spm": [
+     802604,
+     "04bcec8d949fc7b2aacc38e428f297160457b373f3f85ad7c8faf391138d937b"
+    ]
+   }
+  }
+ ],
+ "opus_output_version": 2
+}

@@ -1,0 +1,134 @@
+{
+ "_comment": "Python 版（削除前の src、2026-12-09）が出した値。C# の試験（Tests.cs）がこれと照合する。作り直さない（Python 版はもう無い）。",
+ "japanese_kanji": {
+  "first": 13312,
+  "last": 40959,
+  "ones": 9734,
+  "sha256": "f0db0232c5144fbdbcc15998f93140463da510bcccf8c4f18dc3926ec77e6cf3"
+ },
+ "json": {
+  "dumps": [
+   {
+    "document": "{\"a\": 1, \"b\": [true, false, null], \"c\": {\"d\": \"e\"}}",
+    "ascii": true,
+    "hex": "7b2261223a20312c202262223a205b747275652c2066616c73652c206e756c6c5d2c202263223a207b2264223a202265227d7d"
+   },
+   {
+    "document": "{\"a\": 1, \"b\": [true, false, null], \"c\": {\"d\": \"e\"}}",
+    "ascii": false,
+    "hex": "7b2261223a20312c202262223a205b747275652c2066616c73652c206e756c6c5d2c202263223a207b2264223a202265227d7d"
+   },
+   {
+    "document": "{\"text\": \"\\u65e5\\u672c\\u8a9e \\ud83d\\ude00 \\u00e9 \\u2028 \\u007f \\u0000 \\t\\n\\r\\b\\f \\\" \\\\ /\"}",
+    "ascii": true,
+    "hex": "7b2274657874223a20225c75363565355c75363732635c7538613965205c75643833645c7564653030205c7530306539205c7532303238205c7530303766205c7530303030205c745c6e5c725c625c66205c22205c5c202f227d"
+   },
+   {
+    "document": "{\"text\": \"\\u65e5\\u672c\\u8a9e \\ud83d\\ude00 \\u00e9 \\u2028 \\u007f \\u0000 \\t\\n\\r\\b\\f \\\" \\\\ /\"}",
+    "ascii": false,
+    "hex": "7b2274657874223a2022e697a5e69cace8aa9e20f09f988020c3a920e280a8207f205c7530303030205c745c6e5c725c625c66205c22205c5c202f227d"
+   },
+   {
+    "document": "{\"n\": [0, -1, 2.5, 0.1, 1e+100, 123456789012345678901234567890]}",
+    "ascii": true,
+    "hex": "7b226e223a205b302c202d312c20322e352c20302e312c2031652b3130302c203132333435363738393031323334353637383930313233343536373839305d7d"
+   },
+   {
+    "document": "{\"n\": [0, -1, 2.5, 0.1, 1e+100, 123456789012345678901234567890]}",
+    "ascii": false,
+    "hex": "7b226e223a205b302c202d312c20322e352c20302e312c2031652b3130302c203132333435363738393031323334353637383930313233343536373839305d7d"
+   },
+   {
+    "document": "{\"dup\": 1, \"x\": 2, \"dup\": 3}",
+    "ascii": true,
+    "hex": "7b22647570223a20332c202278223a20327d"
+   },
+   {
+    "document": "{\"dup\": 1, \"x\": 2, \"dup\": 3}",
+    "ascii": false,
+    "hex": "7b22647570223a20332c202278223a20327d"
+   },
+   {
+    "document": "[]",
+    "ascii": true,
+    "hex": "5b5d"
+   },
+   {
+    "document": "[]",
+    "ascii": false,
+    "hex": "5b5d"
+   },
+   {
+    "document": "{}",
+    "ascii": true,
+    "hex": "7b7d"
+   },
+   {
+    "document": "{}",
+    "ascii": false,
+    "hex": "7b7d"
+   },
+   {
+    "document": "\"s\"",
+    "ascii": true,
+    "hex": "227322"
+   },
+   {
+    "document": "\"s\"",
+    "ascii": false,
+    "hex": "227322"
+   },
+   {
+    "document": " \r\n\t[1 ,2 ]\n",
+    "ascii": true,
+    "hex": "5b312c20325d"
+   },
+   {
+    "document": " \r\n\t[1 ,2 ]\n",
+    "ascii": false,
+    "hex": "5b312c20325d"
+   },
+   {
+    "document": "{\"lone\": \"\\ud800\"}",
+    "ascii": true,
+    "hex": "7b226c6f6e65223a20225c7564383030227d"
+   },
+   {
+    "document": "{\"lone\": \"\\ud800\"}",
+    "ascii": false,
+    "hex": "7b226c6f6e65223a2022eda080227d"
+   }
+  ],
+  "invalid": [
+   "",
+   "{",
+   "{\"a\" 1}",
+   "[1,]",
+   "{\"a\":1,}",
+   "01",
+   "1.",
+   ".5",
+   "+1",
+   "\"\t\"",
+   "\"\\x\"",
+   "{} x",
+   "[1] [2]",
+   "﻿{}",
+   "tru",
+   "'a'",
+   "\"\\u12\""
+  ]
+ },
+ "settings_update": {
+  "original": "{\"zzz\": {\"nested\": [1, 2.5, -3, 0.1, 1e+100, true, null, \"\\u00e9\\u2028\\ud83d\\ude00\"]}, \"default\": {\"engine\": \"ollama\", \"model\": \"m\"}, \"big\": 123456789012345678901234567890, \"dup\": 1, \"dup\": 2, \"cache\": {\"enabled\": false, \"max_mb\": 7, \"extra\": \"x\"}}",
+  "expected": "{\"zzz\": {\"nested\": [1, 2.5, -3, 0.1, 1e+100, true, null, \"\\u00e9\\u2028\\ud83d\\ude00\"]}, \"default\": {\"engine\": \"builtin\", \"model\": \"bergamot-en-ja\"}, \"big\": 123456789012345678901234567890, \"dup\": 2, \"cache\": {\"enabled\": false, \"max_mb\": 7, \"extra\": \"x\"}, \"dictionary\": \"\\u65e5\\u672c\\u8a9e.json\", \"ui_language\": \"en\"}"
+ },
+ "cache": {
+  "file": "python_cache.sqlite3",
+  "usage": [
+   167,
+   3
+  ],
+  "cache_model": "opus-mt-ja-en@7b0ff2195d9a.2"
+ }
+}

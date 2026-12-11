@@ -1,0 +1,59 @@
+{
+ "_comment": "辞書（dictionaries\\*.json）の読み込み・訳文の置換・原文の指定訳語（目印で守る）。test_cache.py の辞書の検査と同じ文を含む。load の content が null はファイルが無い場合、bom は UTF-8 の BOM 付きで書く。message があるときは、そのエラー文と一致すること。",
+ "load": [
+  {"content": "{\"青い\": \"晴れ色だ\", \"blue\": \"sky blue\"}", "kind": "replace"},
+  {"content": "{\"a\": \"b\", \"a+b\": \"a\", \"b\": \"$1\"}", "bom": true, "kind": "replace"},
+  {"content": "{}", "kind": "replace"},
+  {"content": "{\"source_terms\": {\"map\": \"マップ\"}}", "kind": "source_terms"},
+  {"content": "{\"source_terms\": {}}", "kind": "source_terms"},
+  {"content": "{\"source_terms\": \"x\"}", "kind": "replace"},
+  {"content": "{\"a\": null}", "kind": "error", "message": "Expected a JSON object with nonempty keys and string values"},
+  {"content": "{\"\": \"x\"}", "kind": "error", "message": "Expected a JSON object with nonempty keys and string values"},
+  {"content": "[]", "kind": "error", "message": "Expected a JSON object with nonempty keys and string values"},
+  {"content": "\"x\"", "kind": "error", "message": "Expected a JSON object with nonempty keys and string values"},
+  {"content": "{\"source_terms\": {\"map\": \"x\"}, \"b\": \"c\"}", "kind": "error", "message": "Expected only the source_terms object in a source dictionary"},
+  {"content": "{\"source_terms\": {\"map\": 1}}", "kind": "error", "message": "Expected a JSON object with nonempty keys and string values"},
+  {"content": "{\"a\": \"\\ud800\"}", "kind": "error"},
+  {"content": "{\"a\": ", "kind": "error"},
+  {"content": "{\"a\": \"b\"} x", "kind": "error"},
+  {"content": null, "kind": "error"}
+ ],
+ "apply": [
+  {"content": "{\"青い\": \"晴れ色だ\", \"blue\": \"sky blue\"}", "translation": "空は青い。", "expected": "空は晴れ色だ。"},
+  {"content": "{\"青い\": \"空色だ\", \"blue\": \"azure\"}", "translation": "空は青い。", "expected": "空は空色だ。"},
+  {"content": "{\"a\": \"b\", \"a+b\": \"a\", \"b\": \"$1\"}", "translation": "a+b a b a+b", "expected": "a b $1 a"},
+  {"content": "{\"A\": \"x\"}", "translation": "a A", "expected": "a x"},
+  {"content": "{\"ab\": \"1\", \"ba\": \"2\"}", "translation": "aba", "expected": "1a"},
+  {"content": "{\"x\": \"y\", \"y\": \"x\"}", "translation": "xy", "expected": "yx"},
+  {"content": "{\".\": \"。\", \"(\": \"（\"}", "translation": "a.(b)", "expected": "a。（b)"},
+  {"content": "{}", "translation": "a b", "expected": "a b"}
+ ],
+ "mark": [
+  {"content": "{\"source_terms\": {\"map\": \"マップ\", \"world map\": \"世界マップ\", \"cafe\": \"カフェ\"}}",
+   "text": "map, roadmap, world map, maps, and map.", "marked": "__THR0__, roadmap, __THR1__, maps, and __THR2__.",
+   "prefix": "__THR", "terms": {"__THR0__": "マップ", "__THR1__": "世界マップ", "__THR2__": "マップ"}},
+  {"content": "{\"source_terms\": {\"map\": \"マップ\"}}", "text": "roadmap", "marked": "roadmap", "prefix": "__THR", "terms": {}},
+  {"content": "{\"source_terms\": {\"map\": \"マップ\"}}", "text": "Map map_x map", "marked": "Map map_x __THR0__", "prefix": "__THR", "terms": {"__THR0__": "マップ"}},
+  {"content": "{\"source_terms\": {\"cafe\": \"カフェ\"}}", "text": "cafe\u0301 cafe", "marked": "cafe\u0301 __THR0__", "prefix": "__THR", "terms": {"__THR0__": "カフェ"}},
+  {"content": "{\"source_terms\": {\"map\": \"マップ\"}}", "text": "__THR0__ map", "marked": "__THR0__ __THRX0__", "prefix": "__THRX", "terms": {"__THRX0__": "マップ"}},
+  {"content": "{\"source_terms\": {\"map\": \"マップ\"}}", "text": "map2 2map é-map map-é", "marked": "map2 2map é-__THR0__ __THR1__-é", "prefix": "__THR", "terms": {"__THR0__": "マップ", "__THR1__": "マップ"}},
+  {"content": "{\"source_terms\": {\"c++\": \"シープラ\"}}", "text": "c++ and c+++", "marked": "__THR0__ and __THR1__+", "prefix": "__THR", "terms": {"__THR0__": "シープラ", "__THR1__": "シープラ"}},
+  {"content": "{\"source_terms\": {}}", "text": "map", "marked": "map", "prefix": "__THR", "terms": {}},
+  {"content": "{\"source_terms\": {\"地図\": \"マップ\"}}", "text": "地図 世界地図", "marked": "__THR0__ 世界地図", "prefix": "__THR", "terms": {"__THR0__": "マップ"}}
+ ],
+ "restore": [
+  {"terms": {"__THR0__": "マップ", "__THR1__": "世界マップ", "__THR2__": "マップ"}, "prefix": "__THR",
+   "translation": "__THR1__、__THR0__、ロードマップ、複数の地図、それに__THR2__。", "expected": "世界マップ、マップ、ロードマップ、複数の地図、それにマップ。"},
+  {"terms": {"__THR0__": "マップ"}, "prefix": "__THR", "translation": "地図", "expected": null},
+  {"terms": {"__THR0__": "マップ"}, "prefix": "__THR", "translation": "__THR0__ __THR0__", "expected": null},
+  {"terms": {"__THR0__": "マップ"}, "prefix": "__THR", "translation": "__THR1__", "expected": null},
+  {"terms": {"__THR0__": "マップ"}, "prefix": "__THR", "translation": "__THR0__", "expected": "マップ"},
+  {"terms": {"__THR0__": "マップ"}, "prefix": "__THR", "translation": "__THR0__ __THR", "expected": null},
+  {"terms": {"__THRX0__": "$1"}, "prefix": "__THRX", "translation": "__THR0__ __THRX0__", "expected": "__THR0__ $1"}
+ ],
+ "names": [
+  ["a.json", true], ["A.JSON", true], ["..json", true], ["x.y.json", true], ["日本語.json", true],
+  [".json", false], ["a.txt", false], ["a", false], ["", false], ["a/b.json", false], ["a\\b.json", false],
+  ["C:a.json", false], ["a\u0000.json", false], ["a.json.", false], [null, false], [3, false]
+ ]
+}

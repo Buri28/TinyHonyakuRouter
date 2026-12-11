@@ -1,0 +1,1074 @@
+{
+ "status.running": {
+  "ja": "稼働中",
+  "en": "Running"
+ },
+ "status.stopped": {
+  "ja": "停止中",
+  "en": "Stopped"
+ },
+ "status.start_failed": {
+  "ja": "起動失敗",
+  "en": "Failed to start"
+ },
+ "button.stop": {
+  "ja": "停止",
+  "en": "Stop"
+ },
+ "button.start": {
+  "ja": "起動",
+  "en": "Start"
+ },
+ "button.refresh_engines": {
+  "ja": "エンジン一覧を更新",
+  "en": "Refresh engines"
+ },
+ "button.models": {
+  "ja": "モデル管理",
+  "en": "Models"
+ },
+ "button.settings": {
+  "ja": "⚙ 設定",
+  "en": "⚙ Settings"
+ },
+ "label.engine": {
+  "ja": "エンジン",
+  "en": "Engine"
+ },
+ "label.model": {
+  "ja": "モデル",
+  "en": "Model"
+ },
+ "label.pair": {
+  "ja": "翻訳方向",
+  "en": "Direction"
+ },
+ "dictionary.edit": {
+  "ja": "編集",
+  "en": "Edit"
+ },
+ "dictionary.new": {
+  "ja": "新規作成",
+  "en": "New"
+ },
+ "dictionary.name": {
+  "ja": "辞書名",
+  "en": "Dictionary name"
+ },
+ "dictionary.before": {
+  "ja": "置換前",
+  "en": "Before"
+ },
+ "dictionary.after": {
+  "ja": "置換後",
+  "en": "After"
+ },
+ "dictionary.protect": {
+  "ja": "保護",
+  "en": "Protect"
+ },
+ "dictionary.protect_unreadable": {
+  "ja": "設定ファイルを読めないため、保護は変えられません（{error}）。",
+  "en": "The protection cannot be changed because the settings file cannot be read ({error})."
+ },
+ "dictionary.protect_unsaved": {
+  "ja": "保護を保存できなかったため、辞書を保存していません（{error}）。",
+  "en": "The dictionary was not saved because the protection could not be saved ({error})."
+ },
+ "dictionary.protect_tip": {
+  "ja": "チェックした語は、アップデートで同梱の辞書の訳に置き換えません。",
+  "en": "Checked words are not replaced with the bundled dictionary's translations when the app is updated."
+ },
+ "dictionary.add": {
+  "ja": "行を追加",
+  "en": "Add row"
+ },
+ "dictionary.remove": {
+  "ja": "選択行を削除",
+  "en": "Remove selected rows"
+ },
+ "dictionary.write": {
+  "ja": "保存",
+  "en": "Save"
+ },
+ "dictionary.cancel": {
+  "ja": "キャンセル",
+  "en": "Cancel"
+ },
+ "dictionary.flat": {
+  "ja": "翻訳後の置換辞書だけを編集できます。",
+  "en": "Only translation replacement dictionaries can be edited."
+ },
+ "dictionary.invalid_name": {
+  "ja": "有効な辞書名を入力してください。",
+  "en": "Enter a valid dictionary name."
+ },
+ "dictionary.invalid_rows": {
+  "ja": "置換前が空欄または重複しています。該当行：{rows}",
+  "en": "Empty or duplicate before text in rows: {rows}"
+ },
+ "dictionary.label": {
+  "ja": "辞書",
+  "en": "Dictionary"
+ },
+ "dictionary.none": {
+  "ja": "なし",
+  "en": "None"
+ },
+ "dictionary.folder": {
+  "ja": "辞書フォルダー",
+  "en": "Dictionary folder"
+ },
+ "dictionary.refresh": {
+  "ja": "辞書を更新",
+  "en": "Refresh dictionaries"
+ },
+ "dictionary.missing": {
+  "ja": "{name}（見つかりません）",
+  "en": "{name} (missing)"
+ },
+ "dictionary.folder_failed": {
+  "ja": "辞書フォルダーにアクセスできませんでした。{error}",
+  "en": "Could not access the dictionary folder. {error}"
+ },
+ "dictionary.save_failed": {
+  "ja": "辞書の選択を保存できませんでした。{error}",
+  "en": "Could not save the selected dictionary. {error}"
+ },
+ "dictionary.terms_failed": {
+  "ja": "翻訳エンジンが選択中の辞書の指定訳語を保持できませんでした。",
+  "en": "The translation engine could not preserve the selected dictionary terms."
+ },
+ "cache.group": {
+  "ja": "キャッシュ",
+  "en": "Cache"
+ },
+ "cache.enabled": {
+  "ja": "キャッシュを使う",
+  "en": "Use cache"
+ },
+ "cache.limit": {
+  "ja": "容量上限",
+  "en": "Limit"
+ },
+ "cache.clear": {
+  "ja": "消去",
+  "en": "Clear"
+ },
+ "tip.cache_clear": {
+  "ja": "保存した翻訳結果をすべて消します",
+  "en": "Delete all saved translations"
+ },
+ "cache.usage": {
+  "ja": "使用量: {used} / {limit}（{percent}%・{count} 件）",
+  "en": "Used: {used} / {limit} ({percent}%, {count} entries)"
+ },
+ "cache.usage_measuring": {
+  "ja": "使用量: 計算中…",
+  "en": "Used: calculating…"
+ },
+ "cache.usage_unknown": {
+  "ja": "使用量: 取得できません",
+  "en": "Used: unavailable"
+ },
+ "tip.cache_bar": {
+  "ja": "キャッシュの使用量と容量上限の割合です。上限を超えると古いものから消します",
+  "en": "Cache usage against the limit. Oldest entries are removed when it is exceeded"
+ },
+ "cache.save_failed": {
+  "ja": "キャッシュの設定を保存できませんでした: {error}",
+  "en": "Could not save the cache settings: {error}"
+ },
+ "cache.cleared": {
+  "ja": "キャッシュを消去しました。",
+  "en": "Cache cleared."
+ },
+ "cache.clear_failed": {
+  "ja": "キャッシュを消去できませんでした: {error}",
+  "en": "Could not clear the cache: {error}"
+ },
+ "label.source": {
+  "ja": "原文",
+  "en": "Source text"
+ },
+ "button.translate": {
+  "ja": "翻訳",
+  "en": "Translate"
+ },
+ "label.output": {
+  "ja": "訳文・エラー",
+  "en": "Translation / errors"
+ },
+ "tray.show": {
+  "ja": "画面を表示",
+  "en": "Show window"
+ },
+ "tray.quit": {
+  "ja": "終了",
+  "en": "Quit"
+ },
+ "tray.translate_clipboard": {
+  "ja": "クリップボードを翻訳",
+  "en": "Translate clipboard"
+ },
+ "tray.startup_register": {
+  "ja": "ログイン時に自動起動",
+  "en": "Start at sign-in"
+ },
+ "tray.startup_unregister": {
+  "ja": "自動起動を解除",
+  "en": "Remove startup shortcut"
+ },
+ "tray.startup_error_title": {
+  "ja": "自動起動の設定",
+  "en": "Startup settings"
+ },
+ "tray.startup_error": {
+  "ja": "「{operation}」に失敗しました。\n{error}",
+  "en": "Could not complete “{operation}”.\n{error}"
+ },
+ "dialog.close": {
+  "ja": "閉じる",
+  "en": "Close"
+ },
+ "quick.title": {
+  "ja": "クイック翻訳",
+  "en": "Quick translation"
+ },
+ "quick.translating": {
+  "ja": "翻訳中…",
+  "en": "Translating…"
+ },
+ "quick.no_selection": {
+  "ja": "文字が選ばれていません",
+  "en": "No text is selected"
+ },
+ "quick.clipboard_empty": {
+  "ja": "クリップボードに文字がありません",
+  "en": "There is no text on the clipboard"
+ },
+ "quick.clipboard_busy": {
+  "ja": "ほかのアプリがクリップボードを使用中です。少し待ってからやり直してください。",
+  "en": "Another app is using the clipboard. Wait a moment and try again."
+ },
+ "quick.too_long": {
+  "ja": "文字が長すぎます（64 KB まで）",
+  "en": "The text is too long (up to 64 KB)"
+ },
+ "quick.copy": {
+  "ja": "コピー",
+  "en": "Copy"
+ },
+ "quick.close": {
+  "ja": "閉じる",
+  "en": "Close"
+ },
+ "quick.lang_en": {
+  "ja": "英語",
+  "en": "English"
+ },
+ "quick.lang_ja": {
+  "ja": "日本語",
+  "en": "Japanese"
+ },
+ "quick.lang_zh": {
+  "ja": "中国語",
+  "en": "Chinese"
+ },
+ "quick.same_language": {
+  "ja": "翻訳不要（{pair}）",
+  "en": "No translation needed ({pair})"
+ },
+ "quick.cached": {
+  "ja": "キャッシュから",
+  "en": "from cache"
+ },
+ "hotkey.status_ok": {
+  "ja": "ホットキー: {hotkey}（選んだ文字を翻訳）",
+  "en": "Hotkey: {hotkey} (translate selected text)"
+ },
+ "hotkey.status_off": {
+  "ja": "ホットキー: オフ",
+  "en": "Hotkey: off"
+ },
+ "hotkey.status_failed": {
+  "ja": "ホットキー {hotkey} を登録できませんでした（ほかのアプリが使用中の可能性があります。エラー {code}）。「⚙ 設定」で別のキーにしてください。",
+  "en": "Could not register the hotkey {hotkey} (another app may be using it; error {code}). Choose another key in \"⚙ Settings\"."
+ },
+ "hotkey.status_invalid": {
+  "ja": "ホットキー {hotkey} は使えません。「⚙ 設定」で別のキーにしてください。",
+  "en": "The hotkey {hotkey} cannot be used. Choose another key in \"⚙ Settings\"."
+ },
+ "hotkey.notify_title": {
+  "ja": "ホットキーを登録できませんでした",
+  "en": "Could not register the hotkey"
+ },
+ "start.port_in_use": {
+  "ja": "ポート {port} は別のプロセスが使用中か、Windows が使用を禁止しています。使用中のプロセスは停止しません。そのプロセスを終えてから「起動」を押してください。\n",
+  "en": "Port {port} is in use by another process or blocked by Windows. The other process is not stopped. Close it, then press \"Start\".\n"
+ },
+ "stop.discarded": {
+  "ja": "停止したため、処理中の要求の結果は表示しません。",
+  "en": "Stopped. The result of the running request will not be shown."
+ },
+ "default.label": {
+  "ja": "MyBeatSaberStats・MapMemo などの翻訳: {value}",
+  "en": "Translations for MyBeatSaberStats, MapMemo, etc.: {value}"
+ },
+ "default.engine": {
+  "ja": "{engine}（モデルは翻訳元の言語に合うもの）",
+  "en": "{engine} (model matching the source language)"
+ },
+ "default.none": {
+  "ja": "未設定（利用可能なエンジンを順に使用）",
+  "en": "Not set (first available engine is used)"
+ },
+ "busy.loading": {
+  "ja": "一覧を取得中…",
+  "en": "Loading…"
+ },
+ "busy.translating": {
+  "ja": "翻訳中…",
+  "en": "Translating…"
+ },
+ "settings.title": {
+  "ja": "設定",
+  "en": "Settings"
+ },
+ "settings.language": {
+  "ja": "表示言語",
+  "en": "Display language"
+ },
+ "settings.auto": {
+  "ja": "自動（OS に従う）",
+  "en": "Automatic (follow OS)"
+ },
+ "settings.auto_hint": {
+  "ja": "自動では OS の表示言語（{locale}）に合わせて{language}で表示します。翻訳する言語は変わりません。",
+  "en": "Automatic uses the OS display language ({locale}): {language}. The languages you translate are not changed."
+ },
+ "settings.hotkey_group": {
+  "ja": "ホットキー翻訳",
+  "en": "Hotkey translation"
+ },
+ "settings.hotkey_enabled": {
+  "ja": "ホットキーで選んだ文字を翻訳する",
+  "en": "Translate selected text with a hotkey"
+ },
+ "settings.hotkey_key": {
+  "ja": "キー",
+  "en": "Key"
+ },
+ "settings.hotkey_hint": {
+  "ja": "ほかのアプリで文字を選んでキーを押すと、文字をコピーして翻訳します。Ctrl・Alt・Win のどれかを含めてください。",
+  "en": "Select text in another app and press the key: the text is copied and translated. Include Ctrl, Alt or Win."
+ },
+ "settings.hotkey_reset": {
+  "ja": "既定に戻す",
+  "en": "Default"
+ },
+ "settings.hotkey_invalid": {
+  "ja": "このキーは使えません。Ctrl・Alt・Win のどれかと、英数字・F1〜F24 などを組み合わせてください。",
+  "en": "This key cannot be used. Combine Ctrl, Alt or Win with a letter, digit, F1-F24 or similar."
+ },
+ "settings.hotkey_save_failed": {
+  "ja": "ホットキーの設定を保存できませんでした: {error}",
+  "en": "Could not save the hotkey setting: {error}"
+ },
+ "settings.ok": {
+  "ja": "OK",
+  "en": "OK"
+ },
+ "settings.cancel": {
+  "ja": "キャンセル",
+  "en": "Cancel"
+ },
+ "settings.save_failed": {
+  "ja": "表示言語を保存できませんでした: {error}",
+  "en": "Could not save the display language: {error}"
+ },
+ "models.title": {
+  "ja": "モデル管理",
+  "en": "Models"
+ },
+ "models.col.engine": {
+  "ja": "エンジン",
+  "en": "Engine"
+ },
+ "models.col.model": {
+  "ja": "モデル",
+  "en": "Model"
+ },
+ "models.col.size": {
+  "ja": "ディスク使用量",
+  "en": "Disk usage"
+ },
+ "models.col.delete": {
+  "ja": "削除",
+  "en": "Delete"
+ },
+ "models.hint": {
+  "ja": "共有データを含むため、削除で空く容量は表示値と異なる場合があります。",
+  "en": "Shared data is included, so the space freed by deleting may differ from the size shown."
+ },
+ "models.refresh": {
+  "ja": "更新",
+  "en": "Refresh"
+ },
+ "models.open_folder": {
+  "ja": "フォルダを開く",
+  "en": "Open folder"
+ },
+ "models.folder_no_row": {
+  "ja": "一覧でモデルを選んでください",
+  "en": "Select a model in the list"
+ },
+ "models.folder_not_downloaded": {
+  "ja": "このモデルはダウンロードされていません",
+  "en": "This model is not downloaded"
+ },
+ "models.folder_missing": {
+  "ja": "フォルダがありません: {path}",
+  "en": "The folder does not exist: {path}"
+ },
+ "models.folder_open_failed": {
+  "ja": "フォルダを開けませんでした: {path}",
+  "en": "Could not open the folder: {path}"
+ },
+ "models.delete": {
+  "ja": "選択したモデルを削除…",
+  "en": "Delete selected…"
+ },
+ "models.close": {
+  "ja": "閉じる",
+  "en": "Close"
+ },
+ "models.confirm_title": {
+  "ja": "モデルの削除",
+  "en": "Delete model"
+ },
+ "models.confirm_text": {
+  "ja": "{engine} / {model} を削除しますか？",
+  "en": "Delete {engine} / {model}?"
+ },
+ "models.confirm_info": {
+  "ja": "削除が終わるまで、他のアプリでこのモデルを使ったり変更したりしないでください。",
+  "en": "Until the deletion finishes, do not use or change this model in other apps."
+ },
+ "models.confirm_delete": {
+  "ja": "削除する",
+  "en": "Delete"
+ },
+ "models.confirm_cancel": {
+  "ja": "キャンセル",
+  "en": "Cancel"
+ },
+ "models.deleting": {
+  "ja": "削除中…",
+  "en": "Deleting…"
+ },
+ "models.loading": {
+  "ja": "一覧を取得中…",
+  "en": "Loading…"
+ },
+ "models.delete_error": {
+  "ja": "{name} の削除時にエラーが発生しました。{error}",
+  "en": "An error occurred while deleting {name}. {error}"
+ },
+ "models.still_listed": {
+  "ja": "Ollama の一覧にモデルが残っています",
+  "en": "The model is still listed in Ollama"
+ },
+ "models.delete_unknown": {
+  "ja": "{name} の削除結果を確認できません。{reason}",
+  "en": "Could not confirm that {name} was deleted. {reason}"
+ },
+ "models.deleted": {
+  "ja": "{name} を削除しました。",
+  "en": "{name} was deleted."
+ },
+ "models.size_failed": {
+  "ja": "取得失敗",
+  "en": "Failed"
+ },
+ "models.not_downloaded": {
+  "ja": "未ダウンロード",
+  "en": "Not downloaded"
+ },
+ "models.deletable": {
+  "ja": "削除対象",
+  "en": "Deletable"
+ },
+ "models.engine_missing": {
+  "ja": "未インストール",
+  "en": "Not installed"
+ },
+ "models.engine_stopped": {
+  "ja": "停止中",
+  "en": "Not running"
+ },
+ "models.tip.mtran_missing": {
+  "ja": "MTranServer が見つかりません。MTranServer を入れて起動し、「更新」を押すとダウンロードできます。",
+  "en": "MTranServer was not found. Install and start MTranServer, then press Refresh to download."
+ },
+ "models.tip.mtran_stopped": {
+  "ja": "MTranServer が起動していません。起動してから「更新」を押すとダウンロードできます。",
+  "en": "MTranServer is not running. Start it, then press Refresh to download."
+ },
+ "models.tip.ollama_missing": {
+  "ja": "Ollama が見つかりません。Ollama を入れて起動し、「更新」を押すとダウンロードできます。",
+  "en": "Ollama was not found. Install and start Ollama, then press Refresh to download."
+ },
+ "models.tip.ollama_stopped": {
+  "ja": "Ollama が起動していません。起動してから「更新」を押すと、容量の表示とダウンロードができます。",
+  "en": "Ollama is not running. Start it, then press Refresh to see the size and download."
+ },
+ "models.policy.shared": {
+  "ja": "共有フォルダーのモデル",
+  "en": "Shared folder model"
+ },
+ "models.policy.mtran": {
+  "ja": "MTranServer が管理",
+  "en": "Managed by MTranServer"
+ },
+ "models.policy.no_digest": {
+  "ja": "モデルの識別情報を取得できません",
+  "en": "Cannot get the model identity"
+ },
+ "models.err.link": {
+  "ja": "モデルの保存先にリンクがあります",
+  "en": "The model location contains a link"
+ },
+ "models.err.kind": {
+  "ja": "モデルの保存形式が一致しません",
+  "en": "The model storage layout does not match"
+ },
+ "models.err.not_file": {
+  "ja": "通常のモデルファイルではありません",
+  "en": "Not a regular model file"
+ },
+ "models.err.no_size": {
+  "ja": "Ollama の応答に有効な容量がありません",
+  "en": "Ollama did not return a valid size"
+ },
+ "models.err.not_deletable": {
+  "ja": "このモデルは TinyHonyakuRouter から削除できません",
+  "en": "TinyHonyakuRouter cannot delete this model"
+ },
+ "models.err.translating": {
+  "ja": "TinyHonyakuRouter で Ollama モデルを使用中です",
+  "en": "TinyHonyakuRouter is using the Ollama model"
+ },
+ "models.err.deleting": {
+  "ja": "Ollama モデルを削除中です",
+  "en": "The Ollama model is being deleted"
+ },
+ "models.err.gone": {
+  "ja": "モデルはすでに削除されています",
+  "en": "The model has already been deleted"
+ },
+ "models.err.changed": {
+  "ja": "モデルが変更されました。一覧を確認してからやり直してください",
+  "en": "The model has changed. Check the list and try again"
+ },
+ "models.err.ps_unknown": {
+  "ja": "Ollama で使用中のモデルを確認できません",
+  "en": "Cannot check which models Ollama is using"
+ },
+ "models.err.in_use": {
+  "ja": "Ollama でモデルを使用中です",
+  "en": "Ollama is using the model"
+ },
+ "update.windows_button": {
+  "ja": "v{version} · 更新",
+  "en": "v{version} · Update"
+ },
+ "update.windows_tip": {
+  "ja": "Windows 版の手動更新手順を表示",
+  "en": "Show manual update steps for Windows"
+ },
+ "update.windows_help": {
+  "ja": "Windows 版 v{version} を使用中です。\n\nリリースページから新版の Windows-TinyHonyakuRouter-<版>.zip を取得し、別のフォルダーに展開します。\nトレイからこのアプリを終了し、新しいフォルダーの TinyHonyakuRouter.exe を起動してください。\n自動起動を使っている場合は、新しいアプリのトレイから「ログイン時に自動起動」を選び直します。",
+  "en": "You are running Windows version v{version}.\n\nDownload the new Windows-TinyHonyakuRouter-<version>.zip from Releases and extract it to a new folder.\nQuit this app from the tray, then launch TinyHonyakuRouter.exe from the new folder.\nIf you use automatic startup, select “Start at sign-in” again in the new app’s tray menu."
+ },
+ "update.open_page": {
+  "ja": "リリースページを開く",
+  "en": "Open release page"
+ },
+ "update.title": {
+  "ja": "アップデート",
+  "en": "Update"
+ },
+ "download.title": {
+  "ja": "モデルのダウンロード",
+  "en": "Download a model"
+ },
+ "download.intro": {
+  "ja": "翻訳に使えるモデルがありません。次のモデルをダウンロードしますか？",
+  "en": "No model is available for this translation. Download the following model?"
+ },
+ "download.intro_storage": {
+  "ja": "次のモデルをダウンロードしますか？",
+  "en": "Download the following model?"
+ },
+ "download.intro_api": {
+  "ja": "{name}を検出しましたが、翻訳に使用できるモデルが見つかりません。\n以下のモデルをダウンロードしますか？\nダウンロード後に翻訳を行います。",
+  "en": "{name} text was detected, but no model is available for translation.\nDownload the following model?\nThe text will be translated after the download."
+ },
+ "download.intro_api_unknown": {
+  "ja": "翻訳に使用できるモデルが見つかりません。\n以下のモデルをダウンロードしますか？\nダウンロード後に翻訳を行います。",
+  "en": "No model is available for translation.\nDownload the following model?\nThe text will be translated after the download."
+ },
+ "download.reason": {
+  "ja": "理由: {error}",
+  "en": "Reason: {error}"
+ },
+ "download.choose": {
+  "ja": "ダウンロードするモデルを1つ選んでください。",
+  "en": "Choose one model to download."
+ },
+ "download.engine": {
+  "ja": "エンジン",
+  "en": "Engine"
+ },
+ "download.model": {
+  "ja": "モデル",
+  "en": "Model"
+ },
+ "download.source": {
+  "ja": "取得元",
+  "en": "Source"
+ },
+ "download.size": {
+  "ja": "見込み容量",
+  "en": "Estimated size"
+ },
+ "download.destination": {
+  "ja": "保存先",
+  "en": "Saved to"
+ },
+ "download.note": {
+  "ja": "「ダウンロード」を押すまで、何も送信・ダウンロードしません。失敗しても別のエンジンには切り替えません。",
+  "en": "Nothing is sent or downloaded until you press Download. A failure does not switch to another engine."
+ },
+ "download.start": {
+  "ja": "ダウンロード",
+  "en": "Download"
+ },
+ "download.cancel": {
+  "ja": "キャンセル",
+  "en": "Cancel"
+ },
+ "download.busy_note": {
+  "ja": "ほかのダウンロードが進行中です。終わってから再試行してください。",
+  "en": "Another download is in progress. Retry after it has finished."
+ },
+ "download.source_builtin": {
+  "ja": "Mozilla Remote Settings（Firefox 翻訳のモデル配布元）{url}",
+  "en": "Mozilla Remote Settings (model source of Firefox Translations) {url}"
+ },
+ "download.source_ollama": {
+  "ja": "{url}（Ollama が取得します）",
+  "en": "{url} (downloaded by Ollama)"
+ },
+ "download.source_mtran": {
+  "ja": "MTranServer（{url}）が取得します。取得先は MTranServer が決めます。",
+  "en": "MTranServer ({url}) downloads it. MTranServer decides where from."
+ },
+ "download.size_builtin": {
+  "ja": "展開後 {size}（圧縮して配られるため、通信量はこれより小さい）",
+  "en": "{size} after expansion (sent compressed, so the transfer is smaller)"
+ },
+ "download.size_ollama": {
+  "ja": "約 3.3 GB（ollama.com の表示）",
+  "en": "About 3.3 GB (as shown on ollama.com)"
+ },
+ "download.size_unknown": {
+  "ja": "不明",
+  "en": "Unknown"
+ },
+ "download.dest_ollama": {
+  "ja": "Ollama のモデルフォルダー（Ollama が管理）",
+  "en": "Ollama's model folder (managed by Ollama)"
+ },
+ "download.progress_title": {
+  "ja": "ダウンロード中",
+  "en": "Downloading"
+ },
+ "download.progress_of": {
+  "ja": "{engine} / {model} をダウンロード中…",
+  "en": "Downloading {engine} / {model}…"
+ },
+ "download.progress_bytes": {
+  "ja": "{done} / {total}（{percent}%）",
+  "en": "{done} / {total} ({percent}%)"
+ },
+ "download.progress_received": {
+  "ja": "受け取った量: {done}",
+  "en": "Received: {done}"
+ },
+ "download.progress_waiting": {
+  "ja": "開始を待っています…",
+  "en": "Waiting to start…"
+ },
+ "download.stop": {
+  "ja": "中止",
+  "en": "Stop"
+ },
+ "download.close": {
+  "ja": "閉じる",
+  "en": "Close"
+ },
+ "download.stopping": {
+  "ja": "中止しています…",
+  "en": "Stopping…"
+ },
+ "download.stopped": {
+  "ja": "中止しました。",
+  "en": "Stopped."
+ },
+ "download.stopped_mtran": {
+  "ja": "待つのを中止しました。MTranServer 側の取得は続く場合があります。",
+  "en": "Stopped waiting. MTranServer may continue the download."
+ },
+ "download.failed": {
+  "ja": "ダウンロードに失敗しました: {error}",
+  "en": "The download failed: {error}"
+ },
+ "download.done": {
+  "ja": "{model} のダウンロードが終わりました。",
+  "en": "{model} has been downloaded."
+ },
+ "download.retrying": {
+  "ja": "もう一度翻訳しています…",
+  "en": "Translating again…"
+ },
+ "download.err.busy": {
+  "ja": "ほかのダウンロードが進行中です",
+  "en": "Another download is in progress"
+ },
+ "download.err.unknown": {
+  "ja": "このモデルはダウンロードできません",
+  "en": "This model cannot be downloaded"
+ },
+ "download.err.ollama_not_running": {
+  "ja": "Ollama が動いていません。Ollama を起動してから再試行してください。",
+  "en": "Ollama is not running. Start Ollama, then retry."
+ },
+ "download.err.mtran_not_running": {
+  "ja": "MTranServer が動いていません。MTranServer を起動してから再試行してください。",
+  "en": "MTranServer is not running. Start MTranServer, then retry."
+ },
+ "download.err.mtran_token": {
+  "ja": "MTranServer がアクセストークンを拒否しました（TINYHONYAKUROUTER_MTRAN_TOKEN を確認）",
+  "en": "MTranServer rejected the access token (check TINYHONYAKUROUTER_MTRAN_TOKEN)"
+ },
+ "download.err.mtran_failed": {
+  "ja": "MTranServer との通信に失敗しました: {error}",
+  "en": "Communication with MTranServer failed: {error}"
+ },
+ "download.err.mtran_not_ready": {
+  "ja": "MTranServer は応答しましたが、{folder} にモデルがそろっていません",
+  "en": "MTranServer answered, but the model in {folder} is not complete"
+ },
+ "download.err.http": {
+  "ja": "HTTP {status} が返りました",
+  "en": "HTTP {status} was returned"
+ },
+ "download.err.incomplete": {
+  "ja": "ダウンロードが最後まで終わりませんでした",
+  "en": "The download did not complete"
+ },
+ "download.err.bad_url": {
+  "ja": "取得元の URL が https ではありません: {url}",
+  "en": "The source URL is not https: {url}"
+ },
+ "download.err.source": {
+  "ja": "配布元から取得できません: {error}",
+  "en": "Cannot get it from the source: {error}"
+ },
+ "download.err.no_record": {
+  "ja": "配布元に、このアプリが読める {name}（{size} バイト）がありません",
+  "en": "The source has no {name} of {size} bytes that this app can read"
+ },
+ "download.err.hash": {
+  "ja": "{name} のハッシュか大きさが配布元の値と一致しません。ファイルは置いていません",
+  "en": "The hash or size of {name} does not match the source. The file was not saved"
+ },
+ "download.err.exists": {
+  "ja": "{path} がすでにあり、内容が違います。上書きしないので、移動してから再試行してください",
+  "en": "{path} already exists with other content. It is not overwritten; move it away and retry"
+ },
+ "download.err.place": {
+  "ja": "{path} に置けません: {error}",
+  "en": "Cannot save {path}: {error}"
+ },
+ "download.err.expand": {
+  "ja": "展開に失敗しました: {error}",
+  "en": "Expanding failed: {error}"
+ },
+ "models.col.download": {
+  "ja": "取得",
+  "en": "Get"
+ },
+ "models.download": {
+  "ja": "ダウンロード",
+  "en": "Download"
+ },
+ "translate.unsupported_language": {
+  "ja": "この言語（{name}・{code}）は訳せません。訳せるモデルがありません",
+  "en": "This language ({name}, {code}) cannot be translated: no model is available for it"
+ },
+ "download.size_bergamot": {
+  "ja": "通信量 約 {download}・展開後 {size}",
+  "en": "About {download} to download, {size} after expansion"
+ },
+ "download.size_total": {
+  "ja": "合計（展開後）{size}",
+  "en": "Total after expansion: {size}"
+ },
+ "download.err.no_language": {
+  "ja": "配布元の一覧に {name} のモデルがありません",
+  "en": "The source has no model for {name}"
+ },
+ "lang.af": {
+  "ja": "アフリカーンス語",
+  "en": "Afrikaans"
+ },
+ "lang.ar": {
+  "ja": "アラビア語",
+  "en": "Arabic"
+ },
+ "lang.az": {
+  "ja": "アゼルバイジャン語",
+  "en": "Azerbaijani"
+ },
+ "lang.be": {
+  "ja": "ベラルーシ語",
+  "en": "Belarusian"
+ },
+ "lang.bg": {
+  "ja": "ブルガリア語",
+  "en": "Bulgarian"
+ },
+ "lang.bn": {
+  "ja": "ベンガル語",
+  "en": "Bengali"
+ },
+ "lang.bs": {
+  "ja": "ボスニア語",
+  "en": "Bosnian"
+ },
+ "lang.ca": {
+  "ja": "カタルーニャ語",
+  "en": "Catalan"
+ },
+ "lang.cs": {
+  "ja": "チェコ語",
+  "en": "Czech"
+ },
+ "lang.da": {
+  "ja": "デンマーク語",
+  "en": "Danish"
+ },
+ "lang.de": {
+  "ja": "ドイツ語",
+  "en": "German"
+ },
+ "lang.el": {
+  "ja": "ギリシャ語",
+  "en": "Greek"
+ },
+ "lang.en": {
+  "ja": "英語",
+  "en": "English"
+ },
+ "lang.es": {
+  "ja": "スペイン語",
+  "en": "Spanish"
+ },
+ "lang.et": {
+  "ja": "エストニア語",
+  "en": "Estonian"
+ },
+ "lang.eu": {
+  "ja": "バスク語",
+  "en": "Basque"
+ },
+ "lang.fa": {
+  "ja": "ペルシア語",
+  "en": "Persian"
+ },
+ "lang.fi": {
+  "ja": "フィンランド語",
+  "en": "Finnish"
+ },
+ "lang.fr": {
+  "ja": "フランス語",
+  "en": "French"
+ },
+ "lang.gl": {
+  "ja": "ガリシア語",
+  "en": "Galician"
+ },
+ "lang.gu": {
+  "ja": "グジャラート語",
+  "en": "Gujarati"
+ },
+ "lang.he": {
+  "ja": "ヘブライ語",
+  "en": "Hebrew"
+ },
+ "lang.hi": {
+  "ja": "ヒンディー語",
+  "en": "Hindi"
+ },
+ "lang.hr": {
+  "ja": "クロアチア語",
+  "en": "Croatian"
+ },
+ "lang.hu": {
+  "ja": "ハンガリー語",
+  "en": "Hungarian"
+ },
+ "lang.id": {
+  "ja": "インドネシア語",
+  "en": "Indonesian"
+ },
+ "lang.is": {
+  "ja": "アイスランド語",
+  "en": "Icelandic"
+ },
+ "lang.it": {
+  "ja": "イタリア語",
+  "en": "Italian"
+ },
+ "lang.ja": {
+  "ja": "日本語",
+  "en": "Japanese"
+ },
+ "lang.kn": {
+  "ja": "カンナダ語",
+  "en": "Kannada"
+ },
+ "lang.ko": {
+  "ja": "韓国語",
+  "en": "Korean"
+ },
+ "lang.lt": {
+  "ja": "リトアニア語",
+  "en": "Lithuanian"
+ },
+ "lang.lv": {
+  "ja": "ラトビア語",
+  "en": "Latvian"
+ },
+ "lang.ml": {
+  "ja": "マラヤーラム語",
+  "en": "Malayalam"
+ },
+ "lang.mr": {
+  "ja": "マラーティー語",
+  "en": "Marathi"
+ },
+ "lang.ms": {
+  "ja": "マレー語",
+  "en": "Malay"
+ },
+ "lang.nb": {
+  "ja": "ノルウェー語（ブークモール）",
+  "en": "Norwegian Bokmål"
+ },
+ "lang.nl": {
+  "ja": "オランダ語",
+  "en": "Dutch"
+ },
+ "lang.nn": {
+  "ja": "ノルウェー語（ニーノシク）",
+  "en": "Norwegian Nynorsk"
+ },
+ "lang.pl": {
+  "ja": "ポーランド語",
+  "en": "Polish"
+ },
+ "lang.pt": {
+  "ja": "ポルトガル語",
+  "en": "Portuguese"
+ },
+ "lang.ro": {
+  "ja": "ルーマニア語",
+  "en": "Romanian"
+ },
+ "lang.ru": {
+  "ja": "ロシア語",
+  "en": "Russian"
+ },
+ "lang.sk": {
+  "ja": "スロバキア語",
+  "en": "Slovak"
+ },
+ "lang.sl": {
+  "ja": "スロベニア語",
+  "en": "Slovenian"
+ },
+ "lang.sq": {
+  "ja": "アルバニア語",
+  "en": "Albanian"
+ },
+ "lang.sr": {
+  "ja": "セルビア語",
+  "en": "Serbian"
+ },
+ "lang.sv": {
+  "ja": "スウェーデン語",
+  "en": "Swedish"
+ },
+ "lang.ta": {
+  "ja": "タミル語",
+  "en": "Tamil"
+ },
+ "lang.te": {
+  "ja": "テルグ語",
+  "en": "Telugu"
+ },
+ "lang.th": {
+  "ja": "タイ語",
+  "en": "Thai"
+ },
+ "lang.tl": {
+  "ja": "タガログ語",
+  "en": "Tagalog"
+ },
+ "lang.tr": {
+  "ja": "トルコ語",
+  "en": "Turkish"
+ },
+ "lang.ug": {
+  "ja": "ウイグル語",
+  "en": "Uyghur"
+ },
+ "lang.uk": {
+  "ja": "ウクライナ語",
+  "en": "Ukrainian"
+ },
+ "lang.ur": {
+  "ja": "ウルドゥー語",
+  "en": "Urdu"
+ },
+ "lang.vi": {
+  "ja": "ベトナム語",
+  "en": "Vietnamese"
+ },
+ "lang.zh": {
+  "ja": "中国語",
+  "en": "Chinese"
+ },
+ "lang.zh-Hans": {
+  "ja": "中国語（簡体字）",
+  "en": "Chinese (Simplified)"
+ },
+ "lang.zh-Hant": {
+  "ja": "中国語（繁体字）",
+  "en": "Chinese (Traditional)"
+ }
+}

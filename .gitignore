@@ -1,0 +1,15 @@
+node_modules/
+__pycache__/
+.venv/
+verification/
+dist/
+
+# C# 版のビルド
+csharp/out/
+csharp/*/obj/
+csharp/*/bin/
+artifacts/
+**/bin/
+**/obj/
+*.pyc
+.pytest_cache/

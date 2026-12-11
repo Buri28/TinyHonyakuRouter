@@ -1,0 +1,54 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- C# 版の TinyHonyakuRouter（本番）。.NET Framework 4.8 の WinForms（x64）。追加の DLL は WebView2 のものだけ。
+       方針と進み具合は DESIGN.md の「C# 版への移行」。 -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <LangVersion>latest</LangVersion>
+    <PlatformTarget>x64</PlatformTarget>
+    <AssemblyName>TinyHonyakuRouter</AssemblyName>
+    <RootNamespace>TinyHonyakuRouter</RootNamespace>
+    <Nullable>disable</Nullable>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <GenerateDocumentationFile>false</GenerateDocumentationFile>
+    <DebugType>none</DebugType>
+    <Version>0.1.0</Version>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- Bergamot の worker（npm の @browsermt/bergamot-translator 0.4.9。csharp\tools\fetch-bergamot.ps1 が照合して取り出す）をそのままコピーする -->
+    <BergamotWorker>$(MSBuildThisFileDirectory)..\out\bergamot-0.4.9\worker\</BergamotWorker>
+    <!-- 言語の判定に使う CLD2 の WebAssembly 版（csharp\tools\fetch-cld2.ps1 が sha256 で照合して置く）。bergamot\ に並べる -->
+    <Cld2Folder>$(MSBuildThisFileDirectory)..\out\cld2-88010e9\</Cld2Folder>
+    <!-- WebView2 の WPF 用 DLL は使わない -->
+    <WebView2EnableCsWinRTProjection>false</WebView2EnableCsWinRTProjection>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System.IO.Compression.FileSystem" />
+    <!-- 埋め込む表（Resources が正本。もとは Python 版から作った。直すときはここを直接直す） -->
+    <EmbeddedResource Include="Resources\strings.json" LogicalName="strings.json" />
+    <EmbeddedResource Include="Resources\japanese_kanji.bin" LogicalName="japanese_kanji.bin" />
+    <EmbeddedResource Include="Resources\tables.json" LogicalName="tables.json" />
+    <!-- 内蔵翻訳で英語へ訳せる言語の一覧（csharp\tools\update-bergamot-models.ps1 が Mozilla の一覧から作る） -->
+    <EmbeddedResource Include="Resources\bergamot_models.json" LogicalName="bergamot_models.json" />
+  </ItemGroup>
+  <ItemGroup>
+    <None Include="web\*.*" CopyToOutputDirectory="PreserveNewest" Link="bergamot\%(Filename)%(Extension)" />
+    <None Include="$(BergamotWorker)translator-worker.js;$(BergamotWorker)bergamot-translator-worker.js;$(BergamotWorker)bergamot-translator-worker.wasm" CopyToOutputDirectory="PreserveNewest" LinkBase="bergamot" />
+    <None Include="$(Cld2Folder)cld2.js;$(Cld2Folder)cld2.wasm" CopyToOutputDirectory="PreserveNewest" LinkBase="bergamot" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4370.26" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="TinyHonyakuRouter.Tests" />
+  </ItemGroup>
+  <!-- 配布に要らない WPF 用の DLL と、ほかの CPU 用の WebView2Loader（runtimes）を出力から除く -->
+  <Target Name="RemoveUnusedWebView2Files" AfterTargets="Build">
+    <Delete Files="$(OutDir)Microsoft.Web.WebView2.Wpf.dll" />
+    <RemoveDir Directories="$(OutDir)runtimes" />
+  </Target>
+  <Target Name="CheckBergamotWorker" BeforeTargets="Build">
+    <Error Condition="!Exists('$(BergamotWorker)translator-worker.js')" Text="Bergamot の worker がありません。powershell -NoProfile -ExecutionPolicy Bypass -File csharp\tools\fetch-bergamot.ps1 を実行してください（csharp.bat・csharp\test.bat は先に実行します）: $(BergamotWorker)" />
+    <Error Condition="!Exists('$(Cld2Folder)cld2.wasm')" Text="CLD2 がありません。powershell -NoProfile -ExecutionPolicy Bypass -File csharp\tools\fetch-cld2.ps1 を実行してください（csharp.bat・csharp\test.bat は先に実行します）: $(Cld2Folder)" />
+  </Target>
+</Project>

@@ -1,0 +1,40 @@
+{
+ "_comment": "source \"auto\" の言語判定（detect_language）と、ホットキー翻訳の翻訳先（auto_target）。Python 版（tests/test_shared_tables.py）と C# 版（csharp/TinyHonyakuRouter.Tests）が同じ表で確かめる。test_chinese.py の DetectTests と同じ文を含む。",
+ "detect": [
+  ["pc游戏FORTUNE ARTERIAL (命运动脉）主题曲", "zh"],
+  ["我爱你", "zh"],
+  ["我們的歌", "zh"],
+  ["東方紅魔郷", "ja"],
+  ["主題歌", "ja"],
+  ["剝離骨折", "ja"],
+  ["森鷗外", "ja"],
+  ["誰何", "ja"],
+  ["こんにちは世界", "ja"],
+  ["运动します", "ja"],
+  ["Hello world", "en"],
+  ["", "en"],
+  ["ｶﾀｶﾅ", "ja"],
+  ["么开关", "ja"],
+  ["這", "zh"],
+  ["们", "zh"],
+  ["㐀", "zh"],
+  ["😀 emoji", "en"],
+  ["𠮷野家", "ja"],
+  ["123 !?", "en"],
+  ["Super cute song! I had such a blast mapping this.\nOriginal song by 楽音 https://www.youtube.com/watch?v=OmLdvsZAqq4", "en"],
+  ["I love this map by 東方 fans", "en"],
+  ["Original song by 楽音", "ja"],
+  ["原曲: https://www.youtube.com/watch?v=OmLdvsZAqq4", "ja"],
+  ["原曲はhttps://www.youtube.com/watch?v=OmLdvsZAqq4の曲", "ja"],
+  ["Original song by 楽音 https://www.youtube.com/watch?v=OmLdvsZAqq4", "ja"],
+  ["Expert+ の NJS は 16 です", "ja"],
+  ["Standard Expert+ が元の譜面です。Lawless はサビが難しい", "ja"]
+ ],
+ "auto_target": [
+  ["pc游戏FORTUNE ARTERIAL (命运动脉）主题曲", "ja"],
+  ["こんにちは", "en"],
+  ["東方紅魔郷", "en"],
+  ["Hello", "ja"],
+  ["Kinda Dancey... Original song by 楽音", "ja"]
+ ]
+}

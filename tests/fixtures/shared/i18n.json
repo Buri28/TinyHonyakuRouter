@@ -1,0 +1,16 @@
+{
+ "_comment": "画面の表示言語の決め方（i18n.resolve と normalize_choice）。もとは Python 版の test_i18n.py の ResolveTests と同じ表。",
+ "resolve": [
+  ["auto", "ja-JP", "ja"], ["auto", "ja", "ja"], ["auto", "ja_JP", "ja"], ["auto", "Japanese_Japan", "ja"],
+  ["auto", "en-US", "en"], ["auto", "en-GB", "en"], ["auto", "de-DE", "en"], ["auto", "zh-CN", "en"],
+  ["auto", "", "en"], ["en", "ja-JP", "en"], ["ja", "en-US", "ja"], ["fr", "ja-JP", "ja"], [null, "en-US", "en"],
+  ["auto", "JA-jp", "ja"], ["auto", "jav", "en"]
+ ],
+ "normalize": [["auto", "auto"], ["ja", "ja"], ["en", "en"], ["fr", "auto"], [3, "auto"], [null, "auto"], [true, "auto"]],
+ "tr": [
+  ["en", "button.translate", {}, "Translate"],
+  ["en", "models.deleted", {"name": "x"}, "x was deleted."],
+  ["ja", "button.translate", {}, "翻訳"],
+  ["fr", "button.translate", {}, "Translate"]
+ ]
+}

@@ -1,0 +1,24 @@
+{
+ "_comment": "内蔵翻訳のモデルの置き場所（builtin_dir）。{root} は試験用の一時フォルダ、ホーム（USERPROFILE）は {root}/home。env は設定する環境変数、complete は4ファイルがそろったフォルダ、partial は取得途中の一時ファイルだけがあるフォルダ、mkdir は作るフォルダ、files は作る空のファイル。expected は返るフォルダ。",
+ "cases": [
+  {"name": "nothing", "expected": "{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja"},
+  {"name": "fixed dir", "env": {"TINYHONYAKUROUTER_BERGAMOT_DIR": "{root}/fixed"}, "expected": "{root}/fixed"},
+  {"name": "fixed dir wins over complete", "env": {"TINYHONYAKUROUTER_BERGAMOT_DIR": "{root}/fixed"}, "complete": ["{root}/home/.config/mtran/models/en_ja"], "expected": "{root}/fixed"},
+  {"name": "mtran installed (server)", "mkdir": ["{root}/home/.config/mtran/server"], "expected": "{root}/home/.config/mtran/models/en_ja"},
+  {"name": "mtran installed (logs)", "mkdir": ["{root}/home/.config/mtran/logs"], "expected": "{root}/home/.config/mtran/models/en_ja"},
+  {"name": "mtran installed (manifest)", "files": ["{root}/home/.config/mtran/models/ja_en/manifest.json"], "expected": "{root}/home/.config/mtran/models/en_ja"},
+  {"name": "only the model folder is not mtran", "mkdir": ["{root}/home/.config/mtran/models/en_ja"], "expected": "{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja"},
+  {"name": "complete own, mtran installed", "mkdir": ["{root}/home/.config/mtran/server"], "complete": ["{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja"], "expected": "{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja"},
+  {"name": "complete shared, no mtran", "complete": ["{root}/home/.config/mtran/models/en_ja"], "expected": "{root}/home/.config/mtran/models/en_ja"},
+  {"name": "complete both", "complete": ["{root}/home/.config/mtran/models/en_ja", "{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja"], "expected": "{root}/home/.config/mtran/models/en_ja"},
+  {"name": "own started (part file), mtran installed", "mkdir": ["{root}/home/.config/mtran/server"], "partial": ["{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja"], "expected": "{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja"},
+  {"name": "own started (finished file), mtran installed", "mkdir": ["{root}/home/.config/mtran/server"], "files": ["{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja/srcvocab.enja.spm"], "expected": "{root}/home/.config/tinyhonyakurouter/models/bergamot-en-ja"},
+  {"name": "mtran model dir", "env": {"TINYHONYAKUROUTER_MTRAN_MODEL_DIR": "{root}/m"}, "files": ["{root}/m/x/manifest.json"], "expected": "{root}/m/en_ja"},
+  {"name": "mtran server next to the model dir", "env": {"TINYHONYAKUROUTER_MTRAN_MODEL_DIR": "{root}/mt/models"}, "mkdir": ["{root}/mt/server"], "expected": "{root}/mt/models/en_ja"},
+  {"name": "opus dir", "env": {"TINYHONYAKUROUTER_OPUS_MT_DIR": "{root}/opus"}, "expected": "{root}/opus/bergamot-en-ja"},
+  {"name": "settings", "env": {"TINYHONYAKUROUTER_SETTINGS": "{root}/s/settings.json"}, "expected": "{root}/s/models/bergamot-en-ja"},
+  {"name": "opus dir wins over settings", "env": {"TINYHONYAKUROUTER_SETTINGS": "{root}/s/settings.json", "TINYHONYAKUROUTER_OPUS_MT_DIR": "{root}/opus"}, "expected": "{root}/opus/bergamot-en-ja"},
+  {"name": "complete in the settings models", "env": {"TINYHONYAKUROUTER_SETTINGS": "{root}/s/settings.json"}, "mkdir": ["{root}/home/.config/mtran/server"], "complete": ["{root}/s/models/bergamot-en-ja"], "expected": "{root}/s/models/bergamot-en-ja"},
+  {"name": "wrong size is not complete", "mkdir": ["{root}/home/.config/mtran/logs"], "files": ["{root}/home/.config/mtran/models/en_ja/model.enja.intgemm.alphas.bin"], "expected": "{root}/home/.config/mtran/models/en_ja"}
+ ]
+}
