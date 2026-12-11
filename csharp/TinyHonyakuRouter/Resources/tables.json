@@ -37,16 +37,16 @@
    ],
    "files": {
     "config.json": [
-     223,
-     "8f6496adfc930cbfecbe8281112197705c488fab47d34b4829b06d7f478909af"
+     231,
+     "95dabd564e6abdb470e95f9106766647d8dc59e1bc2a1517d292c0cee5ca5812"
     ],
     "model.bin": [
-     77339474,
-     "7b0ff2195d9a793d4ee4c35b2f8f5131414850876e1bce920da8b130bfe1e121"
+     80485157,
+     "e96d00966af7ae59150ac8b84b83d68331860f4d02bdc290bac37ac3bb278c6b"
     ],
     "shared_vocabulary.json": [
-     1208862,
-     "c6e7f9988e5fe15c59ed331ce2d7c3dd551e70add8efc09f839f5a48168da4d6"
+     1269578,
+     "cf966973a41dd460ef8f784480e134d719ab9cd655aaaacbabf2fd97bb0e168f"
     ],
     "source.spm": [
      781853,

@@ -3,9 +3,8 @@
     python csharp/tools/stage_opus_models.py <output>            # download, convert and check the 3 models
     python csharp/tools/stage_opus_models.py <output> --check    # only check the files already in <output>
 
-Each model goes to <output>/<model>. opus-mt-ja-en is a ready CTranslate2 model (Hugging Face,
-pinned revision). opus-mt-en-ja and opus-mt-zh-ja are the University of Helsinki Marian releases:
-the zip is downloaded and checked, the model, vocabularies and SentencePiece files are taken out
+Each model goes to <output>/<model>. All three are the University of Helsinki Marian releases
+(CC BY 4.0): the zip is downloaded and checked, the model, vocabularies and SentencePiece files are taken out
 and checked, converted to an int8 CTranslate2 model, and every converted file is checked. The
 sizes and sha256 of the final files are those of csharp/TinyHonyakuRouter/Resources/tables.json,
 the table the C# app checks downloads against. Files that already match are not downloaded again.
@@ -44,8 +43,19 @@ SOURCES = {
             "copy": ("source.spm", "target.spm"),
         },
     },
+    # Japanese -> English: the OPUS-MT release ja-en opus-2019-12-18 (the same model as
+    # Helsinki-NLP/opus-mt-ja-en). One vocabulary shared by both languages (Marian YAML).
     "opus-mt-ja-en": {
-        "url": "https://huggingface.co/craftwise/ct2-opus-mt-ja-en-int8/resolve/746d40b52265adb8d09bc0123bc8ff6d7561b5af",
+        "url": "https://object.pouta.csc.fi/OPUS-MT-models/ja-en/opus-2019-12-18.zip",
+        "archive": {
+            "size": 280569863,
+            "sha256": "64cba8697989961ff02bda5834b978345f72635b172f03b55eb4b9464004ced9",
+            "model": ("opus.spm32k-spm32k.transformer-align.model1.npz.best-perplexity.npz",
+                      301194505, "f414b7607db0e57034809016a1a4fd3c22f880c893e30bf9eff708471c48a372"),
+            "vocabs": (("opus.spm32k-spm32k.vocab.yml", 995463,
+                        "c14f2c3771c497c3721adac387e3fe8c4e6c36fcce4ad886e2a7035e04531533"),),
+            "copy": ("source.spm", "target.spm"),
+        },
     },
     # Chinese -> Japanese. The Hugging Face copy (Helsinki-NLP/opus-mt-tc-big-zh-ja) maps both
     # languages onto the Japanese vocabulary and translates Chinese into "⁇", so the original Marian
@@ -122,24 +132,11 @@ def convert_marian(model, vocabs, output):
     marian.load_vocab = lambda path: (original if str(path).endswith(".yml") else plain_vocab)(path)
     paths = [str(path) for path in vocabs]
     try:
-        # A single vocabulary is shared by the source and the target (opus-mt-en-ja).
+        # A single vocabulary is shared by the source and the target (opus-mt-en-ja, opus-mt-ja-en).
         marian.MarianConverter(str(model), paths * 2 if len(paths) == 1 else paths).convert(
             str(output), quantization="int8", force=True)
     finally:
         marian.load_vocab = original
-
-
-def fetch_files(model, source, folder, files):
-    folder.mkdir(parents=True, exist_ok=True)
-    for name, (size, digest) in files.items():
-        if matches(folder / name, size, digest):
-            continue
-        part = folder / (name + ".part")
-        try:
-            download(source["url"] + "/" + name, part, size, digest)
-            part.replace(folder / name)
-        finally:
-            part.unlink(missing_ok=True)
 
 
 def fetch_archive(model, source, folder, files):
@@ -196,7 +193,7 @@ def main():
         if not args.check and not ready(folder, files):
             print(f"Preparing {model}", flush=True)
             source = SOURCES[model]
-            (fetch_archive if "archive" in source else fetch_files)(model, source, folder, files)
+            fetch_archive(model, source, folder, files)
         ok = ready(folder, files)
         print(f"{model}: {'ok' if ok else 'DIFFERS'}", flush=True)
         if not ok:

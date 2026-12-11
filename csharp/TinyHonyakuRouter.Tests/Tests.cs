@@ -441,10 +441,16 @@ namespace TinyHonyakuRouter.Tests
             var cache = new TranslationCache();
             var usage = List(reference["usage"]);
             Check.Equal(((JsonNumber)usage[0]).Raw + "," + ((JsonNumber)usage[1]).Raw, cache.Usage().Bytes + "," + cache.Usage().Count, "usage like Python");
-            Check.Equal((string)reference["cache_model"], (string)OpusModels.CacheModel("ctranslate2", "opus-mt-ja-en"), "cache_model like Python");
+            // cache_model は Python 版と同じ形（モデル名@model.bin の sha256 の先頭 12 文字.後処理の版）。Python 版が訳したときの
+            // opus-mt-ja-en は 2026-12-11 に原本からの変換に替えたので sha256 が違い、その訳は今のモデルでは返さない
+            var oldModel = (string)reference["cache_model"];
+            Check.Equal("opus-mt-ja-en@7b0ff2195d9a.2", oldModel, "cache_model of the Python version");
+            var model = (string)OpusModels.CacheModel("ctranslate2", "opus-mt-ja-en");
+            Check.Equal("opus-mt-ja-en@e96d00966af7." + OpusModels.OutputVersion, model, "cache_model of the current model");
             Check.Equal("訳", cache.Get(Key("Hello", "ollama", Engines.OllamaModel)), "python entry");
             Check.Equal("__THR0__だ", cache.Get(Key("map\0source-terms-v1\0__THR0__ 😀", "builtin", "bergamot-en-ja")), "nul entry");
-            Check.Equal("Hello", cache.Get(new CacheKey("ctranslate2", (string)OpusModels.CacheModel("ctranslate2", "opus-mt-ja-en"), "ja", "en", "こんにちは")), "cache_model");
+            Check.Equal("Hello", cache.Get(new CacheKey("ctranslate2", oldModel, "ja", "en", "こんにちは")), "cache_model");
+            Check.Equal(null, cache.Get(new CacheKey("ctranslate2", model, "ja", "en", "こんにちは")), "no entry of the old model");
             cache.Put(Key("C# から", "mtran", "default"), "From C#", 1 << 20);
             Check.Equal("From C#", new TranslationCache().Get(Key("C# から", "mtran", "default")), "C# entry in the Python file");
             Check.Equal(4L, new TranslationCache().Usage().Count, "4 entries");

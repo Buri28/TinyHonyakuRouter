@@ -623,12 +623,25 @@ class CacheTests(Base):
         self.settings.parent.mkdir(parents=True)
         cache = self.settings.parent / "translation_cache.sqlite3"
         shutil.copyfile(SHARED / "python_cache.sqlite3", cache)
+        # Python 版の opus-mt-ja-en の訳（キーは opus-mt-ja-en@7b0ff2195d9a.2）は、モデルを原本からの変換に替えたので
+        # 使わない（2026-12-11）。今のモデルのキーの行を足し、追加部品が無くてもキャッシュの訳を返すことを確かめる
+        with sqlite3.connect(cache) as connection:
+            self.assertEqual(connection.execute("SELECT model FROM cache WHERE engine = 'ctranslate2'").fetchone(),
+                             ("opus-mt-ja-en@7b0ff2195d9a.2",))
+            self.start()
+            self.assertEqual(self.translate("こんにちは", "ja", "en", engine="ctranslate2", model="opus-mt-ja-en"),
+                             (409, {"error": "CTranslate2 add-on is not installed"}))
+            self.server.stop()
+            values = ("ctranslate2", "opus-mt-ja-en@e96d00966af7.2", "ja", "en", "こんにちは", "Hello!")
+            connection.execute("INSERT INTO cache VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                               (*values, sum(len(v.encode("utf-8")) for v in values), time.time_ns()))
+        connection.close()
         self.start()
         self.assertEqual(self.translate("Hello"), (200, {"translation": "訳", "engine": "ollama",
                                                          "model": MODEL, "source": "en", "cached": True}))
         # ctranslate2 is not installed, but a cached translation is still returned (as in the Python version).
         self.assertEqual(self.translate("こんにちは", "ja", "en", engine="ctranslate2", model="opus-mt-ja-en")[1],
-                         {"translation": "Hello", "engine": "ctranslate2", "model": "opus-mt-ja-en", "source": "ja",
+                         {"translation": "Hello!", "engine": "ctranslate2", "model": "opus-mt-ja-en", "source": "ja",
                           "cached": True})
         # 辞書の原文指定（source_terms）の目印を含むキー（NUL 区切り）の訳も返す。ファイルにある Python 版の builtin の行と
         # 同じ形のキーを Ollama で足す（builtin はモデルが無いとキャッシュを見る前に 409 になるため）
@@ -655,7 +668,7 @@ class CacheTests(Base):
             rows = connection.execute("SELECT engine, text, translation FROM cache ORDER BY engine, text").fetchall()
         connection.close()
         self.assertIn(("ollama", "From the server", "訳"), rows)
-        self.assertEqual(len(rows), 5)
+        self.assertEqual(len(rows), 6)
 
 
 class ExeTests(Base):
