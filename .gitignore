@@ -3,6 +3,7 @@ __pycache__/
 .venv/
 verification/
 dist/
+/release-notes/
 
 # C# 版のビルド
 csharp/out/
