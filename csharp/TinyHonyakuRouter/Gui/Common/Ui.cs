@@ -169,15 +169,5 @@ namespace TinyHonyakuRouter.Gui.Common
         }
 
         [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam);
-
-        /// <summary>文字を選べるラベル（QLabel の TextSelectableByMouse）。</summary>
-        public static TextBox Selectable(string text = "")
-        {
-            return new TextBox
-            {
-                Text = text, ReadOnly = true, BorderStyle = BorderStyle.None, TabStop = false, Multiline = false,
-                Margin = new Padding(S(3), 0, 0, 0),  // ラベルの文字と左をそろえる
-            };
-        }
     }
 }

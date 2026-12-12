@@ -100,18 +100,22 @@ namespace TinyHonyakuRouter.Gui.Dialogs
         public event Action StopRequested;
 
         public DownloadProgressDialog(DownloadOffer offer)
+            : this(I18n.Tr("download.progress_title"), I18n.Tr("download.progress_of", ("engine", offer.Engine), ("model", offer.Model)),
+                   I18n.Tr("download.stop")) { }
+
+        public DownloadProgressDialog(string title, string heading, string stop)
         {
-            Text = I18n.Tr("download.progress_title");
+            Text = title;
             ShowInTaskbar = true;
             StartPosition = FormStartPosition.CenterScreen;
             var column = Ui.Column();
-            Heading = Ui.Wrapping(I18n.Tr("download.progress_of", ("engine", offer.Engine), ("model", offer.Model)));
+            Heading = Ui.Wrapping(heading);
             Ui.Add(column, Heading);
             Progress = new Bar { Maximum = 0 };
             Ui.Add(column, Progress);
             Detail = Ui.Wrapping(I18n.Tr("download.progress_waiting"));
             Ui.Add(column, Detail);
-            Button = Ui.Button(I18n.Tr("download.stop"), (s, e) => Pressed());
+            Button = Ui.Button(stop, (s, e) => Pressed());
             Ui.Add(column, Ui.Row(null, Button));
             FitTo(column, 460);
             FormClosing += (s, e) => { if (Running) e.Cancel = true; };

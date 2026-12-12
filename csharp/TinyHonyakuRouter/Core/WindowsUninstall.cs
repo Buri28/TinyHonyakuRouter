@@ -12,7 +12,7 @@ namespace TinyHonyakuRouter.Core
     /// <summary>ZIP で配布したファイルと、このインストールを指す自動起動リンクを取り除く。</summary>
     public static class WindowsUninstall
     {
-        const string PackageManifest = "TinyHonyakuRouter.package.json";
+        internal const string PackageManifest = "TinyHonyakuRouter.package.json";
 
         // 開発ビルドと、配布一覧が作られる前の ZIP で使う実行用ファイル。
         static readonly string[] LegacyFiles =
@@ -85,6 +85,7 @@ try {
             }
             finally { Directory.SetCurrentDirectory(Environment.SystemDirectory); }
 
+            AppUpdate.RemoveAllWork(folder);
             RemovePackageFiles(folder);
             if (FileIsSafe(exe)) File.Delete(exe);
             if (Path.GetDirectoryName(folder) != null) RemoveEmptyDirectory(folder);
@@ -114,7 +115,7 @@ try {
                 RemoveEmptyDirectory(Path.Combine(folder, name));
         }
 
-        static bool IsPackagePath(string path)
+        internal static bool IsPackagePath(string path)
         {
             if (Array.IndexOf(LegacyFiles, path) >= 0 || path == "LICENSE" || path == "DESIGN.md" || path == "THIRD_PARTY_NOTICES.md")
                 return true;
@@ -126,7 +127,7 @@ try {
                 (parts[1].EndsWith(".txt", StringComparison.Ordinal));
         }
 
-        static void WaitForExit(int pid, long started)
+        internal static void WaitForExit(int pid, long started)
         {
             Process app;
             try { app = Process.GetProcessById(pid); }

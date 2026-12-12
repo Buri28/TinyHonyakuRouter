@@ -1,5 +1,6 @@
 // Windows 版 ZIP に同梱する辞書（exe の隣の dictionaries\Beat Saber 日本語.json）。MyBeatSaberStats・MapMemo の導入処理が呼ぶ
-// --setup-startup（Program.SetupStartup）の中で、Windows の表示言語が日本語のときだけ、利用者の辞書フォルダへ写して選ぶ。
+// --setup-startup（Program.SetupStartup）の中で、利用者の辞書フォルダへ写し、新規の導入（IsNewInstall）なら選ぶ。
+// --setup-startup を呼ぶのはこの2つの導入処理だけなので、これを導入元の目印にする。ZIP を自分で展開して起動した人は「なし」（RecordNone）。
 // 一度だけ行い（設定に dictionary_set_by_setup を書く）、利用者が後で選び直した辞書や「なし」は変えない。
 // アップデートで同梱の辞書に語が増えたときは、起動のときに利用者の辞書へその語だけを足す（MergeNewKeys）。
 using System;
@@ -20,22 +21,15 @@ namespace TinyHonyakuRouter.Data
         /// <summary>導入処理が辞書を一度扱ったことを示す設定のキー。</summary>
         public const string SetupMarker = "dictionary_set_by_setup";
 
-        /// <summary>Windows の表示言語のロケール名（試験で差し替える）。TINYHONYAKUROUTER_SETUP_LOCALE があればそれ
-        /// （exe を通す試験用。表示言語が英語の PC でも日本語の導入を試せるように）。</summary>
-        public static Func<string> LocaleName = () => AppEnv.Get("SETUP_LOCALE") ?? I18n.SystemLocaleName();
-
-        static bool IsJapanese(string locale)
-        {
-            var name = (locale ?? "").Replace("_", "-").ToLowerInvariant();
-            return name == "ja" || name.StartsWith("ja-");
-        }
+        /// <summary>この PC でまだ使っていないか。設定も翻訳キャッシュも無い（0.1.1 までは、設定を変えずに使うとキャッシュだけができた）。</summary>
+        static bool IsNewInstall => !File.Exists(AppEnv.SettingsFile) && !File.Exists(AppEnv.CacheFile);
 
         /// <summary>exeFolder\dictionaries\Beat Saber 日本語.json を辞書フォルダへ写し（同じ名前があれば上書きしない）、
-        /// 設定に dictionary が無いときだけそれを選ぶ。戻り値はログ用の結果（skipped-language・already-set、
-        /// または copied／kept に選んだときは「, selected」）。読めない設定・写せないファイルは例外（呼ぶ側がログに残し、自動起動の結果は変えない）。</summary>
+        /// 新規の導入（IsNewInstall）のときだけそれを選ぶ。
+        /// 戻り値はログ用の結果（already-set、または copied／kept に選んだときは「, selected」）。
+        /// 読めない設定・写せないファイルは例外（呼ぶ側がログに残し、自動起動の結果は変えない）。</summary>
         public static string SetupOnce(string exeFolder)
         {
-            if (!IsJapanese(LocaleName())) return "skipped-language";
             // 設定を読めないときは何もしない（Settings.Load は読めないと空を返し、Update が設定を置き換えてしまう）。
             var settings = Settings.LoadExisting();
             if (Equals(settings.Get(SetupMarker), true)) return "already-set";
@@ -50,16 +44,24 @@ namespace TinyHonyakuRouter.Data
                 File.Copy(source, target, overwrite: false);
                 copied = true;
             }
-            // キーがある（null＝「なし」や別の辞書）ときは利用者の選択なので変えない。
+            // 新規の導入でなければ、選んだ辞書や「なし」（記録が無いものも）を変えない。
             // 選択と記録は1回で書く（書いている途中で読めなくなっても、設定を置き換えない。Settings.UpdateExisting）。
             var changes = new JsonObject();
-            var selected = !settings.ContainsKey("dictionary");
+            var selected = IsNewInstall;
             if (selected) changes["dictionary"] = Name;
             changes[SetupMarker] = true;
             // 写した辞書の項目は取り込み済みとして覚える（後で利用者が消した項目を MergeNewKeys が戻さないように）
             if (copied) changes[KnownKeysSetting] = KeyList(Dictionary.Read(source).Replacements.Keys);
             Settings.UpdateExisting(changes);
             return (copied ? "copied" : "kept") + (selected ? ", selected" : "");
+        }
+
+        /// <summary>ふつうの起動のたびに呼ぶ。設定に dictionary が無ければ「なし」（null）と書く：自分で展開して使い始めた人が、
+        /// 後で MyBeatSaberStats・MapMemo から導入しても「なし」のままにする。導入処理が選んだ辞書・利用者の選択は変えない。
+        /// 読めない設定は IOException で、書き換えない（呼ぶ側がログに残す）。</summary>
+        public static void RecordNone()
+        {
+            if (!Settings.LoadExisting().ContainsKey("dictionary")) Settings.UpdateExisting(new JsonObject { ["dictionary"] = null });
         }
 
         /// <summary>同梱の辞書から取り込み済みの語（キー）の一覧を覚える設定のキー。</summary>

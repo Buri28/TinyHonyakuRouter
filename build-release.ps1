@@ -6,7 +6,7 @@
   exe、WebView2 の DLL 3つ、Bergamot の worker と動かすページ、言語の判定に使う CLD2（cld2.js・cld2.wasm）、
   同梱の辞書、文書だけを ZIP に入れる。
   同梱の辞書はリポジトリ直下の dictionaries\Beat Saber 日本語.json（正本。毎回これを写す）を
-  dictionaries\ に入れる。MyBeatSaberStats・MapMemo の導入処理が呼ぶ --setup-startup が、日本語の Windows で一度だけ写して選ぶ。
+  dictionaries\ に入れる。MyBeatSaberStats・MapMemo の導入処理が呼ぶ --setup-startup が一度だけ写し、新規の導入なら選ぶ。
   隣の Beat Saber 日本語.overwrite.txt（アップデートで利用者の辞書の既にある語を同梱の訳に置き換える語。1行1語）も入れる。
   そこに書いた語が同梱の辞書に無ければ（書き間違い）、ビルドを止める。
   Bergamot の worker は csharp\tools\fetch-bergamot.ps1 が npm レジストリから @browsermt/bergamot-translator 0.4.9 の
@@ -16,6 +16,7 @@
   配布先では Python、Node.js、npm の導入は不要（WebView2 ランタイムは OS のものを使う）。
   OPUS-MT の追加部品とモデルは入れない（別配布。DESIGN.md「OPUS-MT の配布ファイルの作り方」）。
   版の番号はリポジトリ直下の version.json。-Version を指定すると version.json をその版にしてから作る。
+  アプリからの更新（Core\AppUpdate.cs）は、タグ v<版>・この ZIP の名前・exe の版が揃ったリリースだけを使う。版は 1.2.3 の形にする。
   -OutputDir で ZIP の置き場所を変えられる（既定は dist。公開済みの ZIP を上書きしないための試しのビルドなど）。
   GitHub へのタグ付け・Release 作成は行わない。
 .EXAMPLE

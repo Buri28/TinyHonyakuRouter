@@ -54,7 +54,7 @@ namespace TinyHonyakuRouter.Gui.Common
             Load += (s, e) =>
             {
                 Clicked = -1;
-                if (AcceptButton is Button b) b.Focus();
+                ActiveControl = AcceptButton as Control;  // まだ表示されていないので Focus() は効かない
             };
             FormClosed += (s, e) => { if (Clicked < 0) Clicked = escapeButton; };
             if (owner == null) Icon = AppIcon.Icon;

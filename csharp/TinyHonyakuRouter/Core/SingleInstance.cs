@@ -8,6 +8,7 @@ using System.Security.AccessControl;
 using System.Security.Principal;
 using System.Text;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace TinyHonyakuRouter.Core
 {
@@ -46,7 +47,14 @@ namespace TinyHonyakuRouter.Core
                     {
                         var bytes = Encoding.ASCII.GetBytes(message);
                         client.Write(bytes, 0, bytes.Length);
-                        client.Flush();
+                        // 読まれるまで閉じない：1つ目が WaitForConnection に入る前に閉じると、知らせごと失われる（ERROR_NO_DATA）。
+                        // 1つ目が固まっていても、ここで待ち続けない。
+                        Task.Run(() =>
+                        {
+                            try { client.WaitForPipeDrain(); }
+                            catch (Exception error) when (error is IOException || error is ObjectDisposedException
+                                                          || error is InvalidOperationException) { }  // 読んだ後に相手が閉じた
+                        }).Wait(2000);
                     }
                     return true;
                 }

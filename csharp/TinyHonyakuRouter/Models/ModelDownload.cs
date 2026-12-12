@@ -561,10 +561,10 @@ namespace TinyHonyakuRouter.Models
                 try { response = (HttpWebResponse)request.GetResponse(); }
                 catch (WebException error) when (error.Response is HttpWebResponse failed)
                 {
-                    var code = (int)failed.StatusCode;
+                    var reason = $"HTTP Error {(int)failed.StatusCode}: {failed.StatusDescription}";  // 閉じた後は読めない
                     failed.Dispose();
                     cancel.Check();
-                    throw new DownloadError(I18n.Tr("download.err.source", ("error", $"HTTP Error {code}: {failed.StatusDescription}")));
+                    throw new DownloadError(I18n.Tr("download.err.source", ("error", reason)));
                 }
                 catch (WebException error)
                 {
@@ -588,9 +588,9 @@ namespace TinyHonyakuRouter.Models
             throw new DownloadError(I18n.Tr("download.err.source", ("error", "too many redirects")));
         }
 
-        static object GetJson(string url, DownloadCancel cancel)
+        internal static object GetJson(string url, DownloadCancel cancel, int timeoutSeconds = 60)
         {
-            var response = Open(url, 60, cancel);
+            var response = Open(url, timeoutSeconds, cancel);
             try
             {
                 using (response)
@@ -832,7 +832,7 @@ namespace TinyHonyakuRouter.Models
             }
         }
 
-        static long DownloadFile(string url, string path, long expectedSize, string expectedHash, string label, long done,
+        internal static long DownloadFile(string url, string path, long expectedSize, string expectedHash, string label, long done,
                                  long total, Action<long, long?> progress, DownloadCancel cancel)
         {
             long size = 0;

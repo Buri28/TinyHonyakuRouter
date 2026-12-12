@@ -151,7 +151,8 @@ class Base(unittest.TestCase):
                     "TINYHONYAKUROUTER_OLLAMA_PORT": str(self.ollama.port),
                     "TINYHONYAKUROUTER_MTRAN_URL": f"http://127.0.0.1:{self.mtran.port}",
                     "TINYHONYAKUROUTER_MTRAN_MODEL_DIR": str(self.mtran_dir),
-                    "TINYHONYAKUROUTER_BERGAMOT_DIR": str(self.root / "no-bergamot")}
+                    "TINYHONYAKUROUTER_BERGAMOT_DIR": str(self.root / "no-bergamot"),
+                    "TINYHONYAKUROUTER_UPDATE_SOURCE": "0"}  # 新しい版の確認で GitHub へ行かない
         self.server = None
 
     @staticmethod
@@ -689,6 +690,8 @@ class ExeTests(Base):
 
     def test_second_launch_shows_the_first_and_exits(self):
         server = self.start()
+        # 導入処理を通らない起動：辞書は「なし」と記録する
+        self.assertEqual(json.loads(self.settings.read_text(encoding="utf-8")), {"dictionary": None})
         started = time.monotonic()
         self.assertEqual(self.run_exe(port=server.port).returncode, 0)
         self.assertLess(time.monotonic() - started, 10)

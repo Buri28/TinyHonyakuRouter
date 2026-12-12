@@ -5,16 +5,20 @@ using System.Drawing;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 using Microsoft.Win32;
+using TinyHonyakuRouter.Core;
 
 namespace TinyHonyakuRouter.Gui.Common
 {
     static class Theme
     {
-        /// <summary>Windows の「アプリのモード」がダークか（AppsUseLightTheme が 0）。</summary>
+        /// <summary>Windows の「アプリのモード」がダークか（AppsUseLightTheme が 0）。画面の確認では、利用者の設定を変えずに
+        /// TINYHONYAKUROUTER_THEME（light・dark）で切り替える。</summary>
         public static bool Dark
         {
             get
             {
+                var test = AppEnv.Get("THEME");
+                if (test == "light" || test == "dark") return test == "dark";
                 try
                 {
                     using (var key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize"))
@@ -76,7 +80,42 @@ namespace TinyHonyakuRouter.Gui.Common
         {
             if (!Dark) return;
             foreach (var button in Buttons(form))
-                button.FlatAppearance.BorderColor = button == form.AcceptButton ? Accent : Border;
+                if (button.Tag as string != "keep-colors")
+                    button.FlatAppearance.BorderColor = button == form.AcceptButton ? Accent : Border;
+        }
+
+        /// <summary>ボタンをアクセントの色で塗って目立たせる・ふつうに戻す。文字は塗りとの差が大きいほう（白か黒）にする。</summary>
+        public static void Highlight(Button button, bool on)
+        {
+            if (on == (button.Tag as string == "keep-colors")) return;
+            button.Tag = on ? "keep-colors" : null;
+            if (!on)
+            {
+                button.FlatStyle = FlatStyle.Standard;
+                button.ForeColor = Text;
+                Style(button);
+                return;
+            }
+            var accent = Accent;
+            button.FlatStyle = FlatStyle.Flat;
+            button.AccessibleRole = AccessibleRole.PushButton;
+            button.BackColor = accent;
+            button.ForeColor = OnColor(accent);
+            button.FlatAppearance.BorderColor = accent;
+            button.FlatAppearance.MouseOverBackColor = ControlPaint.Light(accent, 0.2f);
+            button.FlatAppearance.MouseDownBackColor = ControlPaint.Dark(accent, 0.02f);
+        }
+
+        /// <summary>塗りの上の文字の色：コントラスト比（WCAG の相対輝度）の大きいほう。</summary>
+        internal static Color OnColor(Color back)
+        {
+            double Linear(byte value)
+            {
+                var c = value / 255.0;
+                return c <= 0.03928 ? c / 12.92 : Math.Pow((c + 0.055) / 1.055, 2.4);
+            }
+            var luminance = 0.2126 * Linear(back.R) + 0.7152 * Linear(back.G) + 0.0722 * Linear(back.B);
+            return 1.05 / (luminance + 0.05) >= (luminance + 0.05) / 0.05 ? Color.White : Color.Black;
         }
 
         static IEnumerable<Button> Buttons(Control parent)
@@ -384,7 +423,8 @@ namespace TinyHonyakuRouter.Gui.Common
         static void ButtonEnabled(object sender, EventArgs e)
         {
             var button = (Button)sender;
-            button.ForeColor = button.Enabled ? Text : Color.FromArgb(120, 120, 120);
+            button.ForeColor = !button.Enabled ? Color.FromArgb(120, 120, 120)
+                : button.Tag as string == "keep-colors" ? OnColor(button.BackColor) : Text;  // 目立たせているボタン（Highlight）
         }
 
         static void DarkScroll(Control control, string theme = "DarkMode_Explorer")

@@ -101,6 +101,14 @@ namespace TinyHonyakuRouter.Tests
             Pump(0.8);
             Shot(window.TrayMenu.Handle, Path.Combine(outDir, "tray.png"));
             window.TrayMenu.Close();
+            // 新しい版があるとき（メニューの先頭に更新の項目が出る）
+            MainWindow.FindUpdate = cancel => new UpdateRelease { Version = new Version(9, 8, 7), Page = AppUpdate.Repository + "/releases" };
+            window.CheckForUpdate(null);
+            Pump(1);
+            window.TrayMenu.Show(anchor);
+            Pump(0.8);
+            Shot(window.TrayMenu.Handle, Path.Combine(outDir, "trayupdate.png"));
+            window.TrayMenu.Close();
             window.Shutdown();
             window.Dispose();
             return 0;

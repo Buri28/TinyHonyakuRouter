@@ -35,7 +35,7 @@ namespace TinyHonyakuRouter.Gui
         public int Joined;  // 開いているダイアログの答えを後から待つ依頼の数（試験で見る）
     }
 
-    sealed class MainWindow : Form
+    sealed partial class MainWindow : Form
     {
         // API の依頼が答えとダウンロードを待つ長さ（MyBeatSaberStats は 250 秒であきらめる）。
         public static int ApiPromptWait = 230;
@@ -51,7 +51,7 @@ namespace TinyHonyakuRouter.Gui
                                         "in TinyHonyakuRouter). Retry later or download it from Models in TinyHonyakuRouter";
         // ダウンロードが成功した直前に 409 になった API の依頼は、もう一度訳す。
         public const int ApiRetryAfterDownload = 60;
-        public const string ReleasePage = "https://github.com/Buri28/TinyHonyakuRouter/releases";
+        public const string ReleasePage = AppUpdate.Repository + "/releases";
 
         readonly int port;
         public HttpApi Server;
@@ -71,8 +71,8 @@ namespace TinyHonyakuRouter.Gui
         public bool Quitting;
         public event Action QuitRequested;
 
-        public readonly Label Status, HotkeyStatus, DefaultLabel, CacheLimit, CacheUsage, SourceLabel, OutputLabel, DictionaryLabel;
-        public readonly TextBox Address, Source, Output;
+        public readonly Label Status, HotkeyStatus, CacheLimit, CacheUsage, SourceLabel, OutputLabel, DictionaryLabel;
+        public readonly TextBox Source, Output;
         public readonly Button Toggle, RefreshButton, ManageModels, SettingsButton, UpdateButton,
                                DictionaryNew, DictionaryEdit, DictionaryFolder, DictionaryRefresh, CacheClear, Translate;
         public readonly ComboBox Engine, Model, Pair, DictionaryBox;
@@ -84,7 +84,8 @@ namespace TinyHonyakuRouter.Gui
         public readonly NotifyIcon Tray;
         public readonly ContextMenuStrip TrayMenu;
         Rectangle? trayWorkingArea;
-        readonly ToolStripMenuItem showAction, clipboardAction, registerStartup, unregisterStartup, uninstallAction, quitAction;
+        readonly ToolStripSeparator updateSeparator = new ToolStripSeparator { Visible = false };
+        readonly ToolStripMenuItem updateAction, showAction, clipboardAction, registerStartup, unregisterStartup, uninstallAction, quitAction;
         readonly ToolTip tips = new ToolTip();
         // 使用量は別のスレッドで数える。変化（ほかのアプリの API の依頼も）は少しまとめ、続けて訳しても数えるのは1回にする。
         int cacheMeasureGeneration;
@@ -121,13 +122,11 @@ namespace TinyHonyakuRouter.Gui
             var column = Ui.Column();
             Status = Ui.Add(column, Ui.Label());
             HotkeyStatus = Ui.Add(column, Ui.Wrapping());
-            Address = Ui.Add(column, Ui.Selectable($"http://127.0.0.1:{port}"));
-            DefaultLabel = Ui.Add(column, Ui.Wrapping());  // アプリ名と選んだエンジンで長くなる。最小幅では折り返す
             Toggle = Ui.Button("", (s, e) => ToggleServer());
             RefreshButton = Ui.Button("", (s, e) => Request("/engines"));
             ManageModels = Ui.Button("", (s, e) => ShowModelStorage());
             SettingsButton = Ui.Button("", (s, e) => ShowSettings());
-            UpdateButton = Ui.Button("", (s, e) => ShowUpdateHelp());
+            UpdateButton = Ui.Button("", (s, e) => UpdateClicked(false));
             Ui.Add(column, Ui.Row(Toggle, RefreshButton, ManageModels, null, SettingsButton, UpdateButton));
             var form = Ui.Form();
             Engine = Combo();
@@ -190,13 +189,14 @@ namespace TinyHonyakuRouter.Gui
             if (AppEnv.Get("API_DOWNLOAD_PROMPT") != "0") HttpApi.DownloadPrompt = ApiDownloadPrompt;
             TrayMenu = new ContextMenuStrip();
             Quick = new QuickTranslator(this) { OfferHandler = (offers, reason, retry) => OfferDownload(offers, reason, retry), Preferred = SelectedEngine };
+            updateAction = new ToolStripMenuItem("", null, (s, e) => UpdateClicked(true)) { Visible = false, Font = new Font(Theme.Font, FontStyle.Bold) };
             showAction = new ToolStripMenuItem("", null, (s, e) => Restore());
             clipboardAction = new ToolStripMenuItem("", null, (s, e) => Quick.FromClipboard());
             registerStartup = new ToolStripMenuItem("", null, (s, e) => ChangeStartup(true));
             unregisterStartup = new ToolStripMenuItem("", null, (s, e) => ChangeStartup(false));
             uninstallAction = new ToolStripMenuItem("", null, (s, e) => UninstallApp());
             quitAction = new ToolStripMenuItem("", null, (s, e) => QuitApp());
-            TrayMenu.Items.AddRange(new ToolStripItem[] { showAction, clipboardAction, new ToolStripSeparator(), registerStartup, unregisterStartup,
+            TrayMenu.Items.AddRange(new ToolStripItem[] { updateAction, updateSeparator, showAction, clipboardAction, new ToolStripSeparator(), registerStartup, unregisterStartup,
                                                       new ToolStripSeparator(), uninstallAction, quitAction });
             TrayMenu.Opening += (s, e) => RefreshStartupActions();
             TrayMenu.Opened += (s, e) => trayWorkingArea = Screen.FromRectangle(TrayMenu.Bounds).WorkingArea;
@@ -212,7 +212,9 @@ namespace TinyHonyakuRouter.Gui
             Hotkey = new Hotkey(() => Handle);
             Retranslate();
             ApplyHotkey();
-            if (StartOnCreate) Start();
+            if (!StartOnCreate) return;
+            Start();
+            StartUpdateChecks();
         }
 
         /// <summary>試験で差し替える：作るときに待ち受けを始めるか（Python 版の試験は Window.start を差し替える）と、トレイの通知。</summary>
@@ -257,11 +259,8 @@ namespace TinyHonyakuRouter.Gui
             quitAction.Text = I18n.Tr("tray.quit");
             Quick.Retranslate();
             ShowHotkeyState();
-            // アップデートの画面は移さない：版を出し、押すとリリースページを案内する（Python 版の Windows 版と同じ）
-            UpdateButton.Text = I18n.Tr("update.windows_button", ("version", Version));
-            tips.SetToolTip(UpdateButton, I18n.Tr("update.windows_tip"));
-            Status.Text = I18n.Tr("status." + State);
-            ShowDefault();
+            ShowStatus();
+            ShowUpdateState();
             ShowCacheUsage();
             ControlsState();
             if (cacheLast == null && cacheMeasureGeneration == 0) MeasureCache();
@@ -293,16 +292,6 @@ namespace TinyHonyakuRouter.Gui
 
         /// <summary>フォルダーをエクスプローラーで開く（QDesktopServices.openUrl と同じ）。</summary>
         public static bool OpenFolder(string folder) => Directory.Exists(folder) && OpenUrl(folder);
-
-        void ShowUpdateHelp()
-        {
-            using (var box = new MessageDialog(this, I18n.Tr("update.title"), I18n.Tr("update.windows_help", ("version", Version)), null,
-                                               MessageBoxIcon.Information, new[] { I18n.Tr("update.open_page"), I18n.Tr("dialog.close") }, 1, 1))
-            {
-                box.ShowDialog(this);
-                if (box.Clicked == 0) OpenUrl(ReleasePage);
-            }
-        }
 
         public void ShowSettings()
         {
@@ -343,20 +332,17 @@ namespace TinyHonyakuRouter.Gui
             hotkeyState = (state, error, value.Key);
             ShowHotkeyState();
             if (state == "failed" || state == "invalid")
-                Notify(Tray, I18n.Tr("hotkey.notify_title"), HotkeyStatus.Text);
+                Notify(Tray, I18n.Tr("hotkey.notify_title"), tips.GetToolTip(HotkeyStatus));
         }
 
         void ShowHotkeyState()
         {
             var (state, error, key) = hotkeyState;
             var name = string.IsNullOrEmpty(key) ? "" : Hotkeys.Display(key);
-            string text;
-            if (state == "ok") text = I18n.Tr("hotkey.status_ok", ("hotkey", name));
-            else if (state == "failed") text = I18n.Tr("hotkey.status_failed", ("hotkey", name), ("code", error));
-            else if (state == "invalid") text = I18n.Tr("hotkey.status_invalid", ("hotkey", name));
-            else text = I18n.Tr("hotkey.status_off");
-            HotkeyStatus.Text = text;
+            // state は ok・off・failed・invalid。失敗の行は短くし、理由と直し方はトレイの通知とツールチップに出す
             var bad = state == "failed" || state == "invalid";
+            HotkeyStatus.Text = I18n.Tr("hotkey.status_" + state, ("hotkey", name), ("code", error));
+            tips.SetToolTip(HotkeyStatus, bad ? I18n.Tr("hotkey.help_" + state, ("hotkey", name), ("code", error)) : "");
             HotkeyStatus.Tag = bad ? "error" : null;
             HotkeyStatus.ForeColor = bad ? Theme.Error : Theme.Text;
         }
@@ -455,32 +441,34 @@ namespace TinyHonyakuRouter.Gui
 
         // ---- トレイ
 
+        /// <summary>トレイから開くウィンドウ：トレイのある画面の右下に、手前に出す。</summary>
+        void PlaceAtTray(Form dialog)
+        {
+            var area = trayWorkingArea ?? Screen.FromPoint(Cursor.Position).WorkingArea;
+            dialog.StartPosition = FormStartPosition.Manual;
+            dialog.TopMost = true;
+            dialog.Load += (s, e) =>
+            {
+                dialog.PerformLayout();
+                var margin = Ui.S(12);
+                dialog.Location = new Point(Math.Max(area.Left, area.Right - dialog.Width - margin),
+                                            Math.Max(area.Top, area.Bottom - dialog.Height - margin));
+            };
+        }
+
         void UninstallApp()
         {
             var owner = Visible ? this : null;
             var title = I18n.Tr("tray.uninstall");
-            var area = trayWorkingArea ?? Screen.FromPoint(Cursor.Position).WorkingArea;
             var removeModels = new CheckBox { Text = I18n.Tr("uninstall.models"), AutoSize = true };
-            void ShowAtTray(MessageDialog dialog)
-            {
-                dialog.StartPosition = FormStartPosition.Manual;
-                dialog.TopMost = true;
-                dialog.Load += (s, e) =>
-                {
-                    dialog.PerformLayout();
-                    var margin = Ui.S(12);
-                    dialog.Location = new Point(Math.Max(area.Left, area.Right - dialog.Width - margin),
-                                                Math.Max(area.Top, area.Bottom - dialog.Height - margin));
-                };
-                dialog.ShowDialog(owner);
-            }
             uninstallAction.Enabled = false;
             try
             {
                 using (var dialog = new MessageDialog(owner, title, I18n.Tr("uninstall.confirm"), null,
                     MessageBoxIcon.Warning, new[] { title, I18n.Tr("settings.cancel") }, 1, 1, removeModels))
                 {
-                    ShowAtTray(dialog);
+                    PlaceAtTray(dialog);
+                    dialog.ShowDialog(owner);
                     if (dialog.Clicked != 0) return;
                     WindowsUninstall.Start(Application.ExecutablePath, removeModels.Checked);
                 }
@@ -491,7 +479,10 @@ namespace TinyHonyakuRouter.Gui
                 Log.Write("uninstall: " + error);
                 using (var dialog = new MessageDialog(owner, title, I18n.Tr("uninstall.failed", ("error", error.Message)),
                     null, MessageBoxIcon.Error, new[] { I18n.Tr("dialog.close") }, 0, 0))
-                    ShowAtTray(dialog);
+                {
+                    PlaceAtTray(dialog);
+                    dialog.ShowDialog(owner);
+                }
             }
             finally { uninstallAction.Enabled = true; }
         }
@@ -552,6 +543,7 @@ namespace TinyHonyakuRouter.Gui
         {
             Quitting = true;
             Downloads.Shutdown();
+            StopUpdate();
             ClientDownload.Succeeded -= clientDownloadListener;
             ClientDownload.Shutdown();
             TranslationCache.Changed -= cacheListener;
@@ -567,6 +559,16 @@ namespace TinyHonyakuRouter.Gui
 
         // ---- 画面の状態
 
+        /// <summary>1行目（状態と接続先。ポート番号は出さない。待ち受けは port のまま）と、トレイの状態。</summary>
+        void ShowStatus()
+        {
+            var state = I18n.Tr("status." + State);
+            Status.Text = I18n.Tr("status.line", ("state", state));
+            var text = "Tiny Honyaku Router · " + state
+                       + (newVersion == null ? "" : " · " + I18n.Tr("update.tray_tip", ("version", newVersion.Version)));
+            Tray.Text = text.Length > 63 ? text.Substring(0, 63) : text;  // NotifyIcon は 63 文字まで
+        }
+
         public void ControlsState()
         {
             var running = Server != null;
@@ -576,8 +578,6 @@ namespace TinyHonyakuRouter.Gui
             // 使えるエンジンが無くても押せる：依頼が 409 になり、ダウンロードを勧める
             Translate.Enabled = running && !Busy;
             foreach (var field in new[] { Engine, Model, Pair }) field.Enabled = running && !Busy && field.Items.Count > 0;
-            var tip = "Tiny Honyaku Router · " + Status.Text;
-            Tray.Text = tip.Length > 63 ? tip.Substring(0, 63) : tip;  // NotifyIcon は 63 文字まで
         }
 
         void ShowModelStorage()
@@ -607,7 +607,7 @@ namespace TinyHonyakuRouter.Gui
                 // ポートを使用中のプロセスは止めない。画面に理由を出し、アプリは動き続ける（Python 版の GUI と同じ）。
                 Log.Write($"cannot listen on 127.0.0.1:{port}: {error.Message}");
                 State = "start_failed";
-                Status.Text = I18n.Tr("status.start_failed");
+                ShowStatus();
                 var inUse = error.SocketErrorCode == SocketError.AddressAlreadyInUse || error.SocketErrorCode == SocketError.AccessDenied;
                 var hint = inUse ? I18n.Tr("start.port_in_use", ("port", port)) : "";
                 Output.Text = hint + $"[WinError {error.ErrorCode}] {error.Message}";
@@ -615,7 +615,7 @@ namespace TinyHonyakuRouter.Gui
                 return;
             }
             State = "running";
-            Status.Text = I18n.Tr("status.running");
+            ShowStatus();
             Request("/engines");
         }
 
@@ -645,9 +645,8 @@ namespace TinyHonyakuRouter.Gui
             }
             finally { listing = false; }
             Engines.Selection = null;
-            ShowDefault();
             State = "stopped";
-            Status.Text = I18n.Tr("status.stopped");
+            ShowStatus();
             ControlsState();
         }
 
@@ -671,11 +670,7 @@ namespace TinyHonyakuRouter.Gui
                     Pair.Items.Add(new Item { Text = string.Join(" → ", pair.Select(Py.Str)), Data = pair.Select(Py.Str).ToArray() });
             if (Pair.Items.Count > 0) Pair.SelectedIndex = 0;
             // エンジンを省いた API の依頼も、画面で選んでいるものを使う。一覧の作り直しの途中の選択は出さない（終わってから1回）
-            if (!listing)
-            {
-                Engines.Selection = SelectedEngine();
-                ShowDefault();
-            }
+            if (!listing) Engines.Selection = SelectedEngine();
             ControlsState();
         }
 
@@ -700,14 +695,6 @@ namespace TinyHonyakuRouter.Gui
             {
                 Output.Text = error.Message;
             }
-        }
-
-        /// <summary>エンジンを省いた依頼（MyBeatSaberStats・MapMemo など）で使うエンジン。画面の一覧ができる前は保存した選択。</summary>
-        void ShowDefault()
-        {
-            var value = Engines.Selection ?? Settings.LoadDefault();
-            DefaultLabel.Text = I18n.Tr("default.label", ("value", value is var (engine, _) ? I18n.Tr("default.engine", ("engine", engine))
-                                                                                             : I18n.Tr("default.none")));
         }
 
         // ---- キャッシュ
@@ -1029,7 +1016,6 @@ namespace TinyHonyakuRouter.Gui
                 }
                 finally { listing = false; }
                 Engines.Selection = SelectedEngine();
-                ShowDefault();
                 Output.Text = string.Join("\r\n", problems);
                 if (PendingRetry != null)
                 {
@@ -1070,6 +1056,7 @@ namespace TinyHonyakuRouter.Gui
                 Engines.Selection = null;  // 閉じた画面の選択を、後の依頼に残さない
                 tips.Dispose();
                 cacheTimer.Dispose();
+                updateTimer.Dispose();
                 Tray.Dispose();
                 TrayMenu.Dispose();
                 Quick.Popup?.Dispose();

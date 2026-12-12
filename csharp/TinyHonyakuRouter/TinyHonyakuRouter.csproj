@@ -13,7 +13,8 @@
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <DebugType>none</DebugType>
-    <Version>0.1.0</Version>
+    <!-- 版はリポジトリ直下の version.json（build-release.ps1 は -p:Version で渡す）。更新の確認で今の版として比べる -->
+    <Version>$([System.Text.RegularExpressions.Regex]::Match($([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)..\..\version.json')), '[0-9]+\.[0-9]+\.[0-9]+'))</Version>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <!-- Bergamot の worker（npm の @browsermt/bergamot-translator 0.4.9。csharp\tools\fetch-bergamot.ps1 が照合して取り出す）をそのままコピーする -->
     <BergamotWorker>$(MSBuildThisFileDirectory)..\out\bergamot-0.4.9\worker\</BergamotWorker>
@@ -23,6 +24,7 @@
     <WebView2EnableCsWinRTProjection>false</WebView2EnableCsWinRTProjection>
   </PropertyGroup>
   <ItemGroup>
+    <Reference Include="System.IO.Compression" />
     <Reference Include="System.IO.Compression.FileSystem" />
     <!-- 埋め込む表（Resources が正本。もとは Python 版から作った。直すときはここを直接直す） -->
     <EmbeddedResource Include="Resources\strings.json" LogicalName="strings.json" />

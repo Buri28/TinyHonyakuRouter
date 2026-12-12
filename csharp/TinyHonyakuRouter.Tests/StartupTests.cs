@@ -94,55 +94,90 @@ namespace TinyHonyakuRouter.Tests
             return app;
         }
 
-        static string WithLocale(string locale, Func<string> action)
-        {
-            var saved = BundledDictionary.LocaleName;
-            BundledDictionary.LocaleName = () => locale;
-            try { return action(); }
-            finally { BundledDictionary.LocaleName = saved; }
-        }
-
         static string InstalledDictionary => Path.Combine(AppEnv.DictionaryDir, BundledDictionary.Name);
 
-        public static void BundledDictionaryIsCopiedAndSelectedOnJapaneseWindows()
+        public static void BundledDictionaryIsCopiedAndSelectedByTheInstallers()
         {
             var app = BundledApp();
-            Settings.Update("ui_language", "en");  // 知らないキー・ほかのキーは残す
-            Check.Equal("copied, selected", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "first install");
+            Check.Equal("copied, selected", BundledDictionary.SetupOnce(app), "first install");
             Check.Equal(BundledText, File.ReadAllText(InstalledDictionary, Encoding.UTF8), "copied");
             Check.Equal(BundledDictionary.Name, Settings.LoadDictionaryName(), "selected");
             Check.Equal(true, Settings.Load().Get(BundledDictionary.SetupMarker), "recorded");
-            Check.Equal("en", Settings.Load().Get("ui_language"), "other keys kept");
             Check.Equal("マップ", Dictionary.Load(BundledDictionary.Name).Replacements["地図"], "loads");
             // 利用者が後で「なし」にし、辞書を消した：再導入・更新では何もしない
             Settings.Update("dictionary", null);
             File.Delete(InstalledDictionary);
-            Check.Equal("already-set", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "second install");
+            Check.Equal("already-set", BundledDictionary.SetupOnce(app), "second install");
             Check.True(!File.Exists(InstalledDictionary), "not copied again");
             Check.True(Settings.Load().ContainsKey("dictionary") && Settings.Load().Get("dictionary") == null, "still none");
         }
 
-        public static void BundledDictionaryIsLeftOutOnOtherLanguages()
+        static bool NoneIsRecorded => Settings.Load().ContainsKey("dictionary") && Settings.Load().Get("dictionary") == null;
+
+        public static void DirectInstallStartsWithNoDictionary()
+        {
+            // ZIP を自分で展開して起動した：「なし」と記録し、辞書は写さない
+            var app = BundledApp();
+            TinyHonyakuRouter.Program.RecordNoDictionary();
+            TinyHonyakuRouter.Program.MergeBundledDictionary(app);
+            Check.True(NoneIsRecorded, "none");
+            Check.True(!File.Exists(InstalledDictionary), "not copied");
+            // 後から MyBeatSaberStats・MapMemo の導入処理が動いても「なし」のまま（辞書は一覧に足すだけ）
+            Check.Equal("copied", BundledDictionary.SetupOnce(app), "installed later");
+            Check.True(NoneIsRecorded, "still none");
+        }
+
+        public static void ExistingSettingsWithoutADictionaryStayNone()
+        {
+            // 「なし」と記録する前の版（0.1.1 まで）で使っていた：設定はあるが dictionary が無い
+            var app = BundledApp();
+            Settings.Update("ui_language", "ja");
+            Check.Equal("copied", BundledDictionary.SetupOnce(app), "existing settings");
+            Check.True(Settings.LoadDictionaryName() == null, "not selected");
+            Check.Equal("ja", Settings.Load().Get("ui_language"), "other keys kept");
+            // 設定を変えずに使っていた：翻訳キャッシュだけがある
+            File.Delete(AppEnv.SettingsFile);
+            File.WriteAllText(AppEnv.CacheFile, "");
+            Check.Equal("kept", BundledDictionary.SetupOnce(app), "cache only");
+            Check.True(Settings.LoadDictionaryName() == null, "not selected with a cache");
+        }
+
+        public static void RestartKeepsTheDictionaryChoice()
         {
             var app = BundledApp();
-            foreach (var locale in new[] { "en-US", "", "jv-Latn-ID", "japanese" })
-                Check.Equal("skipped-language", WithLocale(locale, () => BundledDictionary.SetupOnce(app)), locale);
-            Check.True(!File.Exists(AppEnv.SettingsFile), "no settings written");
-            Check.True(!Directory.Exists(AppEnv.DictionaryDir), "nothing copied");
-            Check.Equal("copied, selected", WithLocale("ja", () => BundledDictionary.SetupOnce(app)), "ja alone");
+            Check.Equal("copied, selected", BundledDictionary.SetupOnce(app), "install");
+            void Restart()
+            {
+                TinyHonyakuRouter.Program.RecordNoDictionary();
+                TinyHonyakuRouter.Program.MergeBundledDictionary(app);
+            }
+            foreach (var choice in new[] { BundledDictionary.Name, "Mine.json", null })
+            {
+                Settings.Update("dictionary", choice);
+                Restart();
+                Check.True(Settings.Load().ContainsKey("dictionary"), "recorded");
+                Check.Equal(choice, Settings.LoadDictionaryName(), "kept after a restart: " + (choice ?? "none"));
+                Check.Equal("already-set", BundledDictionary.SetupOnce(app), "installed again");
+                Check.Equal(choice, Settings.LoadDictionaryName(), "kept after another install: " + (choice ?? "none"));
+            }
+            // 読めない設定は書き換えない（起動は続ける）
+            File.WriteAllText(AppEnv.SettingsFile, "{\"dictionary\": broken");
+            TinyHonyakuRouter.Program.RecordNoDictionary();
+            Check.Equal("{\"dictionary\": broken", File.ReadAllText(AppEnv.SettingsFile), "settings not replaced");
+            Check.True(File.ReadAllText(Log.FilePath).Contains("record-dictionary: "), "logged");
         }
 
         public static void BundledDictionaryKeepsTheUsersChoice()
         {
             var app = BundledApp();
             Settings.Update("dictionary", null);  // 「なし」
-            Check.Equal("copied", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "none");
+            Check.Equal("copied", BundledDictionary.SetupOnce(app), "none");
             Check.True(Settings.Load().ContainsKey("dictionary") && Settings.Load().Get("dictionary") == null, "still none");
             Check.Equal(true, Settings.Load().Get(BundledDictionary.SetupMarker), "recorded");
 
             Settings.Update(BundledDictionary.SetupMarker, null);
             Settings.Update("dictionary", "Mine.json");  // 別の辞書
-            Check.Equal("kept", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "another dictionary");
+            Check.Equal("kept", BundledDictionary.SetupOnce(app), "another dictionary");
             Check.Equal("Mine.json", Settings.Load().Get("dictionary"), "still the user's dictionary");
         }
 
@@ -151,29 +186,34 @@ namespace TinyHonyakuRouter.Tests
             var app = BundledApp();
             Directory.CreateDirectory(AppEnv.DictionaryDir);
             File.WriteAllText(InstalledDictionary, "{\"mine\": \"edited\"}");
-            Check.Equal("kept, selected", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "same name");
+            Check.Equal("kept, selected", BundledDictionary.SetupOnce(app), "same name");
             Check.Equal("{\"mine\": \"edited\"}", File.ReadAllText(InstalledDictionary), "not overwritten");
             Check.Equal(BundledDictionary.Name, Settings.LoadDictionaryName(), "selected");
         }
 
         public static void BundledDictionaryFailuresLeaveSettingsAlone()
         {
-            // 同梱の辞書が無い（ZIP 以外の exe）：選ばず、記録もしない（次の導入でやり直せる）
+            // 同梱の辞書が無い（ZIP 以外の exe）：選ばず、記録もしない（その後の起動で「なし」になり、次の導入でも選ばない）
             var app = BundledApp(withDictionary: false);
-            Check.Throws<FileNotFoundException>(() => WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "missing");
+            Check.Throws<FileNotFoundException>(() => BundledDictionary.SetupOnce(app), "missing");
             Check.True(!File.Exists(AppEnv.SettingsFile), "nothing written");
-            WithLocale("ja-JP", () => { TinyHonyakuRouter.Program.SetupDictionary(app); return null; });  // ログに残すだけで例外を出さない
+            TinyHonyakuRouter.Program.SetupDictionary(app);  // ログに残すだけで例外を出さない
             Check.True(File.ReadAllText(Log.FilePath).Contains("setup-dictionary: "), "logged");
+            TinyHonyakuRouter.Program.RecordNoDictionary();
+            Check.Equal("copied", BundledDictionary.SetupOnce(BundledApp()), "installed again after a start");
+            Check.True(NoneIsRecorded, "still none");
+            File.Delete(AppEnv.SettingsFile);
+            Directory.Delete(AppEnv.DictionaryDir, true);
             // 写せない（辞書フォルダーの場所がファイル）
             app = BundledApp();
             Directory.CreateDirectory(AppEnv.SettingsDir);
             File.WriteAllText(AppEnv.DictionaryDir, "");
-            Check.Throws<IOException>(() => WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "cannot copy");
+            Check.Throws<IOException>(() => BundledDictionary.SetupOnce(app), "cannot copy");
             Check.True(!File.Exists(AppEnv.SettingsFile), "not selected");
             File.Delete(AppEnv.DictionaryDir);
             // 読めない設定は置き換えない
             File.WriteAllText(AppEnv.SettingsFile, "{\"dictionary\": \"Mine.json\", broken");
-            Check.Throws<IOException>(() => WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "unreadable settings");
+            Check.Throws<IOException>(() => BundledDictionary.SetupOnce(app), "unreadable settings");
             Check.True(File.ReadAllText(AppEnv.SettingsFile).EndsWith("broken"), "settings not replaced");
             Check.True(!File.Exists(InstalledDictionary), "not copied");
         }
@@ -185,7 +225,7 @@ namespace TinyHonyakuRouter.Tests
         public static void BundledDictionaryMergesNewKeysOnUpdate()
         {
             var app = BundledApp();
-            Check.Equal("copied, selected", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "install");
+            Check.Equal("copied, selected", BundledDictionary.SetupOnce(app), "install");
             Check.Equal("up-to-date", BundledDictionary.MergeNewKeys(app), "same version");
             // 利用者が訳を直し、自分の語を足し、同梱の語を1つ消した後で、同梱の辞書に語が増えた版に上げた
             UpdateBundle(app, "{\"地図\": \"マップ\", \"悪いカット\": \"バッドカット\"}");
@@ -215,7 +255,7 @@ namespace TinyHonyakuRouter.Tests
         public static void BundledDictionaryOverwritesListedWordsOnce()
         {
             var app = BundledApp();
-            Check.Equal("copied, selected", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "install");
+            Check.Equal("copied, selected", BundledDictionary.SetupOnce(app), "install");
             // 利用者が2語の訳を直した。次の版で配布側が「地図」の訳を直し、上書きを指定した（「技術」は指定しない）
             File.WriteAllText(InstalledDictionary, "{\"地図\": \"利用者\", \"技術\": \"利用者\"}", new UTF8Encoding(false));
             UpdateBundle(app, "{\"地図\": \"譜面\", \"技術\": \"テック\"}");
@@ -242,7 +282,7 @@ namespace TinyHonyakuRouter.Tests
         public static void BundledDictionaryKeepsProtectedWords()
         {
             var app = BundledApp();
-            Check.Equal("copied, selected", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "install");
+            Check.Equal("copied, selected", BundledDictionary.SetupOnce(app), "install");
             File.WriteAllText(InstalledDictionary, "{\"地図\": \"利用者\"}", new UTF8Encoding(false));
             BundledDictionary.SaveProtected(new[] { "地図" });
             UpdateBundle(app, "{\"地図\": \"譜面\"}");
@@ -329,7 +369,6 @@ namespace TinyHonyakuRouter.Tests
                 Directory.CreateDirectory(dictionaries);
                 File.WriteAllText(Path.Combine(dictionaries, BundledDictionary.Name), BundledText, new UTF8Encoding(false));
             }
-            Environment.SetEnvironmentVariable("TINYHONYAKUROUTER_SETUP_LOCALE", "ja-JP");
             var info = new ProcessStartInfo(Path.Combine(app, "TinyHonyakuRouter.exe"), "--setup-startup")
             {
                 UseShellExecute = false, RedirectStandardOutput = true, RedirectStandardError = true, CreateNoWindow = true,
@@ -358,6 +397,18 @@ namespace TinyHonyakuRouter.Tests
             run = RunSetupStartup(app, withDictionary: true);
             Check.Equal(0, run.Code, "second install");
             Check.Equal("kept", run.Output, "second install stdout");
+        }
+
+        public static void SetupStartupExeKeepsNoneWhenSettingsExist()
+        {
+            // 設定がすでにある（上の試験は新規の導入）
+            StartupDir();
+            var app = BundledApp();
+            Settings.Update("ui_language", "en");
+            Check.Equal(0, RunSetupStartup(app, withDictionary: true).Code, "exit code");
+            Check.True(Settings.LoadDictionaryName() == null, "not selected");
+            Check.Equal(true, Settings.Load().Get(BundledDictionary.SetupMarker), "dictionary recorded");
+            Check.True(File.Exists(InstalledDictionary), "added to the list");
         }
 
         public static void SetupStartupExeKeepsItsResultWhenTheDictionaryIsMissing()
@@ -395,7 +446,7 @@ namespace TinyHonyakuRouter.Tests
             var app = BundledApp(withDictionary: false);
             Directory.CreateDirectory(Path.Combine(app, "dictionaries"));
             File.Copy(Path.Combine(Program.Repo, "dictionaries", BundledDictionary.Name), Path.Combine(app, "dictionaries", BundledDictionary.Name));
-            Check.Equal("copied, selected", WithLocale("ja-JP", () => BundledDictionary.SetupOnce(app)), "setup");
+            Check.Equal("copied, selected", BundledDictionary.SetupOnce(app), "setup");
             var dictionary = Dictionary.Load(BundledDictionary.Name);
             Check.True(!dictionary.SourceTerms, "replaces the translation");
             Check.Equal("マップ", dictionary.Replacements["地図"], "地図");

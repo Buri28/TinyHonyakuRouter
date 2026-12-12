@@ -66,13 +66,13 @@ Ollama では同じリクエストの engine を `ollama`、model を `translate
 - 翻訳先は英語と日本語のみ（それ以外は 400）。中国語は翻訳元だけで、使えるのは中国語→日本語（ctranslate2 の opus-mt-zh-ja。無ければ英語を経由する。下の「CLD2 による言語の判定」）。ほかの言語（スペイン語など、Mozilla のモデルがある 57 言語）は翻訳元だけで、内蔵翻訳の〇〇語→英語のモデルで訳す（日本語へは英語を経由する）。
 - MyBeatSaberStats は設定の翻訳エンジン「TinyHonyakuRouter」、MapMemo は設定の Translation Engine「TinyHonyakuRouter」で使う。MyBeatSaberStats ではモデル取得の確認を TinyHonyakuRouter 側の画面で行う。MapMemo は MOD で Windows の画面を操作できないため、ゲームの中の画面で確認する（下の「モデルのダウンロード」の「MOD からの依頼」）。使えるモデルが無く 409 になる依頼は、取得できるモデルがある翻訳方向（英→日・日→英・中→日・〇〇語→英・〇〇語→日）なら、GUI が起動していれば TinyHonyakuRouter の確認ダイアログでダウンロードを聞き、答えを待ってから返す（下の「モデルのダウンロード（GUI の承認の後だけ）」の「API からの依頼」）。
 - MyBeatSaberStats・MapMemo の導入処理（MyBeatSaberStats は `resources\tinyhonyakurouter_setup.py`。MapMemo は 2026-12-10 から C# の `MapMemo\Networking\TinyHonyakuRouterInstaller.cs` で、確認・進み具合・中止をゲームの中の画面で行い、Python を使わない）は、リリースの Windows 版の ZIP（`Windows-TinyHonyakuRouter-<版>.zip`。GitHub が公開する sha256 と照合する。ソース版の ZIP と OPUS-MT の追加部品の ZIP は選ばない）を、確認の後に `%LOCALAPPDATA%\TinyHonyakuRouter\app` に展開する（exe と `bergamot\host.html` などが無い ZIP は断る）。`app\TinyHonyakuRouter.exe` があれば入れ直さずに起動だけ行う。`app` があって exe が無いときは、中身に触れずに止める（消すか名前を変えてからやり直すよう伝える）。起動は `TinyHonyakuRouter.exe --startup`（トレイだけ。ウィンドウを出さない）。新しく導入したときは `TinyHonyakuRouter.exe --setup-startup` を呼び、exe が自動起動を登録して settings.json に `startup_registered_by_setup: true` を記録する。この記録があれば、再導入・更新でも自動起動に触れない（利用者が解除した状態を保つ）。スタートアップに TinyHonyakuRouter.lnk が既にあれば書き換えない。MapMemo の「Install／Start TinyHonyakuRouter」と MyBeatSaberStats の「導入／起動」の切り替えは、`app\TinyHonyakuRouter.exe` があれば導入済み（起動）とする。リリースには OPUS-MT の追加部品の ZIP を載せない（以前に配った導入処理は `TinyHonyakuRouter` で始まる最初の ZIP を選ぶため）。
-- 同梱の辞書：Windows 版の ZIP は `dictionaries\Beat Saber 日本語.json` を持つ（正本はリポジトリ直下の `dictionaries\Beat Saber 日本語.json`。`build-release.ps1` が毎回これを写す）。`--setup-startup` は、自動起動の処理の後に、Windows の表示言語（`GetUserDefaultUILanguage` のロケール名）が `ja` で始まるときだけ、これを辞書フォルダ（`%USERPROFILE%\.config\tinyhonyakurouter\dictionaries`）へ写し（同じ名前のファイルがあれば上書きしない）、settings.json に `dictionary` キーが無いときだけ `"Beat Saber 日本語.json"` を選ぶ（`null`＝「なし」や別の辞書は変えない）。扱ったら `dictionary_set_by_setup: true` を記録し、記録があれば再導入・更新では何もしない（利用者が後で「なし」にしたり辞書を消したりした状態を保つ）。同梱のファイルが無い・写せない・設定が読めないときは、選ばず記録もせず（次の導入でやり直す）、ログに `setup-dictionary:` で残す。写した後に設定へ書けなかったときは、写した辞書だけが残る。選択と記録は1回で書き、書く直前に設定が読めなくなっていれば書かない（`Settings.UpdateExisting`）。自動起動の結果（標準出力の `registered`・`kept`、終了コード 0／6／7）は変わらない。ZIP を手で展開しただけでは `--setup-startup` が呼ばれないので、辞書は入らない。
+- 同梱の辞書：Windows 版の ZIP は `dictionaries\Beat Saber 日本語.json` を持つ（正本はリポジトリ直下の `dictionaries\Beat Saber 日本語.json`。`build-release.ps1` が毎回これを写す）。`--setup-startup` を呼ぶのは MyBeatSaberStats・MapMemo の導入処理だけなので、これを導入元の目印にする（導入元の名前は受け取らない）。`--setup-startup` は、自動起動の処理の前に、これを辞書フォルダ（`%USERPROFILE%\.config\tinyhonyakurouter\dictionaries`）へ写し（同じ名前のファイルがあれば上書きしない）、新規の導入（settings.json も翻訳キャッシュも無い）のときだけ `"Beat Saber 日本語.json"` を選ぶ（設定がすでにある環境や、`null`＝「なし」・別の辞書は変えない。2026-12-12 から、Windows の表示言語では分けない）。扱ったら `dictionary_set_by_setup: true` を記録し、記録があれば再導入・更新では何もしない（利用者が後で「なし」にしたり辞書を消したりした状態を保つ）。同梱のファイルが無い・写せない・設定が読めないときは、選ばず記録もせず（その後の起動で「なし」になる。次の導入では写すだけで選ばない）、ログに `setup-dictionary:` で残す。写した後に設定へ書けなかったときは、写した辞書だけが残る。選択と記録は1回で書き、書く直前に設定が読めなくなっていれば書かない（`Settings.UpdateExisting`）。自動起動の結果（標準出力の `registered`・`kept`、終了コード 0／6／7）は変わらない。ZIP を手で展開しただけでは `--setup-startup` が呼ばれないので、辞書は入らず「なし」になる。ふつうの起動は、`dictionary` キーが無ければ `null`（「なし」）と記録する（`BundledDictionary.RecordNone`）ので、後で MyBeatSaberStats・MapMemo から導入しても「なし」のままになる。
 - 同梱の辞書の更新（2026-12-11。`BundledDictionary.MergeNewKeys`。ふつうの起動のたびに、画面を出す前に行う。失敗はログに `merge-dictionary:` で残し、起動は続ける）：辞書フォルダに同じ名前の辞書があるときだけ、exe の隣の同梱の辞書を取り込む（無ければ作らない。消した人に作り直さない）。
   - 追加：取り込み済みの語（settings.json の `bundled_dictionary_keys`。`--setup-startup` で写したときにも書く）に無い同梱の語を、利用者の辞書に無いときだけ末尾に足す。ある語の訳は変えない。利用者が消した語・同梱から消えた語は、覚えに残るので戻さない。覚えが無い（この仕組みより前に入れた）ときは、同梱の語のうち無いものをすべて足す。
   - 上書き：同梱の辞書の隣の `Beat Saber 日本語.overwrite.txt`（1行1語。`#` の行と空の行は読まない。正本はリポジトリ直下の `dictionaries\`、`build-release.ps1` が ZIP に入れる）に書いた語は、利用者の辞書にあれば同梱の訳に置き換える。語と訳の組ごとに1回だけ（`bundled_dictionary_overwritten` に `{"語": "訳"}` で覚える。利用者が後で直した訳は戻さず、同梱の訳を変えたときにもう一度置き換える）。利用者が消した語は足さない。
   - 保護：辞書の編集で同梱の辞書（`Beat Saber 日本語.json`）を開いたときだけ「保護」の列を出す。チェックした語（`bundled_dictionary_protected`）は上書きしない。覚えもしないので、保護を外すと、その語と訳の組をまだ置き換えていなければ、その時の同梱の訳で置き換える。辞書ファイルの形は変えない。保護の印は辞書より先に書き、書けなければ辞書も保存しない。設定が読めないときは保護の列を変えられなくする（設定を置き換えない）。
   - 覚え（`bundled_dictionary_keys`・`bundled_dictionary_overwritten`・`bundled_dictionary_protected`）の値の形が違うときは、何も書き換えずにログに残す（消した語を戻したり、直した訳を置き換えたりしないように）。`overwrite.txt` に同梱の辞書に無い語があれば、ログに `not in the bundle:` で出す（`build-release.ps1` はビルドを止める）。
-  - 書き戻しは辞書の編集と同じ書き方（`Dictionary.ToJson`。インデント 2・LF）で、一時ファイルから `File.Replace` で置き換える。試験では `TINYHONYAKUROUTER_SETUP_LOCALE`（C# 版だけの試験用）で表示言語を差し替える。
+  - 書き戻しは辞書の編集と同じ書き方（`Dictionary.ToJson`。インデント 2・LF）で、一時ファイルから `File.Replace` で置き換える。
 - 設定・辞書・翻訳キャッシュ・モデルは `%USERPROFILE%\.config` 側にあるので、導入処理は触れない。以前の導入処理が足していた Node.js と Bergamot（#73）は取得しない（Bergamot は Windows 版の ZIP に入っている）。
 
 ## CLD2 による言語の判定
@@ -105,12 +105,25 @@ Ollama では同じリクエストの engine を `ollama`、model を `translate
 
 ## Windows GUI とタスクトレイ
 
+### アプリからの更新（2026-12-12。`Core\AppUpdate.cs`・`Gui\MainWindow.Update.cs`）
+
+流れは JumpDrill の `Update.exe` と MyBeatSaberStats の更新に揃えた。別の更新用 exe は配らず、自分の exe の写しを使う。
+
+- **確認**：起動のときと24時間ごと（失敗したら10分後）に、別のスレッドで GitHub のリリースの一覧を取る。失敗はログに残すだけで、画面には出さない。結果を知らせるのは「v<版> · 更新」を押したときだけ。
+- **対象のリリース**：タグが `v1.2.3` の形（数値で比べる）で、下書き・プレリリースではなく、`Windows-TinyHonyakuRouter-<タグと同じ版>.zip` があるもの。`opus-mt-v1` などのモデル・追加部品のリリースは数えない。
+- **取得**：`<アプリ>\.update\<id>\` に ZIP を取り、GitHub が公開する sha256 と大きさで照合して展開する。フォルダーの外へ出る名前の項目、必要なファイルの不足、exe の版の食い違いがあれば使わない。
+- **差し替え**：辞書の編集などのモーダルのウィンドウが開いていれば、閉じるのを待つ。自分の exe の写しを `--apply-update` で起動してアプリを終える。写しは、アプリの終了を待ち、全部のファイルが書き換えられることを確かめ、元のファイルを `backup\` に写してから差し替える（exe は最後）。前の版の一覧（`TinyHonyakuRouter.package.json`）にあって新しい版に無いファイルは、内容が変わっていなければ消す。それ以外のファイルには触れない。その後、新しい版を `--updated`（画面をしまっていたら `--startup` も）で起動する。
+- **失敗**：差し替えか新しい版の起動に失敗したら `backup\` から戻し（exe が最初）、元の版を起動して理由を出す。差し替えや戻す処理の途中で止まったときは、次の起動で元に戻す。`.update` は次に起動したアプリが消す。
+- **自動で更新しないとき**：ハッシュが公開されていない、フォルダーに書き込めない、`TinyHonyakuRouter.package.json` が無い（開発用のビルドなど）。理由と手で入れ替える手順を出す。
+- **試験用の環境変数**：`TINYHONYAKUROUTER_UPDATE_SOURCE`（リリースの一覧の URL。ループバックだけ。`0` で確認しない）、`TINYHONYAKUROUTER_THEME`（`light`・`dark`）。
+- **リリースのとき**：`build-release.ps1` が作る ZIP を名前を変えずに、`v<版>` のリリースに載せる。版は `1.2.3` の3つの数にする。
+
 ### Windows 10（1809 以降）/ 11 x64 版の使い方
 
 - **起動**　`Windows-TinyHonyakuRouter-<版>.zip` をフォルダーにすべて展開し、`TinyHonyakuRouter.exe` を開く。Python、Node.js、npm の事前導入や PATH 設定は不要。内蔵翻訳のモデルは、初回に既存のダウンロード確認から取得する。導入済みのモデルがあればそのまま使う。
 - **自動起動の登録と解除**　ZIP を展開しただけでは未登録（MyBeatSaberStats・MapMemo から導入したときは、初回の導入時に登録される。「アプリからの使い方」）。トレイアイコンを右クリックして「ログイン時に自動起動」を選ぶと、現在の Windows ユーザーのスタートアップフォルダー（`shell:startup`）に `TinyHonyakuRouter.lnk` を登録する。次回ログイン時はトレイと翻訳 API が起動する。ウィンドウを表示するにはトレイの「画面を表示」を選ぶか、exe を通常どおり開く。「自動起動を解除」はこのショートカットを削除する。登録と解除に管理者権限は不要で、解除後も今のアプリは動き続ける。
 - **フォルダーを移動した場合**　トレイから「終了」し、移動先の exe を開く。自動起動を使う場合は「ログイン時に自動起動」を選び直し、ショートカットのリンク先を更新する。
-- **更新**　メインウィンドウの「v<版> · 更新」で手順とリリースページを開ける。新版の Windows 用 ZIP を別のフォルダーに展開し、旧版をトレイから終了して、新版の exe を開く。自動起動が必要なら新版から登録し直し、不要になった旧版フォルダーを削除する。
+- **更新**　新しい版があると、メインウィンドウ右上のボタンがアクセント色の「v<新しい版> に更新」に変わり、トレイのメニューの先頭にも出る。押して確認すると、ダウンロード・差し替え・起動し直しまで行う（下の「アプリからの更新」）。v0.1.1 以前と、自動で更新できないときは手で入れ替える：新版の Windows 用 ZIP を別のフォルダーに展開し、旧版をトレイから終了して、新版の exe を開く。自動起動が必要なら新版から登録し直し、不要になった旧版フォルダーを削除する。
 - **削除**　「自動起動を解除」してトレイから「終了」し、展開したフォルダーを削除する。展開先を先に削除した場合は、`shell:startup` 内の `TinyHonyakuRouter.lnk` を削除する。
 - 設定、辞書、キャッシュは以前のソース版と同じ `%USERPROFILE%\.config\tinyhonyakurouter`、モデルは従来の各エンジンの保存先を使う。環境変数で指定済みの保存先も引き続き使う。展開先の移動・入れ替え・削除をしても、これらのデータは別フォルダーに残る。
 
@@ -121,6 +134,8 @@ Ollama では同じリクエストの engine を `ollama`、model を `translate
 「停止」「起動」で待受を切り替える。ポート使用中は起動失敗を表示し、使用中のプロセスは停止しない。停止前に始まった内蔵翻訳が終わるまでは、再び起動しても内蔵翻訳は 503 を返す。別の TinyHonyakuRouter を使用中なら、その所有者が停止した後で「起動」を押す。
 
 エンジン・モデル・翻訳方向を選び、原文を入力して「翻訳」を押す。訳文と API エラーは下段に表示する。導入済みモデルの変更は「エンジン一覧を更新」で反映する。
+
+メインウィンドウの上部は2行で、1行目に状態と接続先（「稼働中」「停止中」「起動失敗」と `(http://127.0.0.1)`。ポート番号は出さない）、2行目にホットキー（使えるキー・オフ・登録できないとき・使えないキー）を出す。
 
 ウィンドウの × でトレイに格納する。API は同じ接続先で利用できる。通知領域の TinyHonyakuRouter アイコン（隠れている場合は ∧ の中）をダブルクリックするか、右クリックして「画面を表示」を選ぶ。「クリップボードを翻訳」は下の「ホットキー翻訳とクリップボード翻訳」。「終了」で画面と自身のサーバーを終了する。起動中に exe を通常起動すると既存のウィンドウを表示し、自動起動（`--startup`）が重なったときは表示状態を変えず、いずれも 2 つ目のプロセスは終了する（`SingleInstance.cs`、名前付きパイプ `TinyHonyakuRouter-<ポート>`）。
 
@@ -136,7 +151,7 @@ Ollama では同じリクエストの engine を `ollama`、model を `translate
 - 「辞書を更新」を押し、「辞書」の一覧からファイルを選ぶ。選択は即時に保存され、次の翻訳から有効になる。「なし」を選ぶと通常の翻訳に戻る。
 - メイン画面・ショートカット・API のどの経路でも、キャッシュの有無にかかわらず選択中の辞書を適用する。原文指定では一致箇所を目印にして翻訳し、訳文内の目印に指定訳語を入れる。エンジンが目印を保持できなかった場合は翻訳エラーを表示する。同じ言語の自動判定で原文を返す場合は、そのまま返す。
 - 大文字と小文字を区別して文字列を照合し、同じ位置で重なる場合は長い語を優先する。置換した文字列は再置換しない。選択中のファイルを読めない場合は訳文欄にエラーが出る。ファイルを直すか、別の辞書または「なし」を選ぶ。
-- MyBeatSaberStats・MapMemo の導入処理で Windows 版を入れたときは、Windows の表示言語が日本語なら「Beat Saber 日本語.json」（Beat Saber の用語を直す訳文置換辞書）が辞書フォルダに入り、選ばれる（一度だけ。詳しくは「アプリからの使い方（MyBeatSaberStats・MapMemo など）」）。選択を「なし」や別の辞書にすれば、その後の更新でも変わらない。同じ名前の辞書を直していれば上書きしない。
+- MyBeatSaberStats・MapMemo の導入処理で Windows 版を新しく入れたときは、「Beat Saber 日本語.json」（Beat Saber の用語を直す訳文置換辞書）が辞書フォルダに入り、選ばれる（一度だけ。ZIP を手で展開したときは「なし」。詳しくは「アプリからの使い方（MyBeatSaberStats・MapMemo など）」）。選択を「なし」や別の辞書にすれば、その後の更新でも変わらない。同じ名前の辞書を直していれば上書きしない。
 
 ## ホットキー翻訳とクリップボード翻訳
 
@@ -150,7 +165,7 @@ Ollama では同じリクエストの engine を `ollama`、model を `translate
 - Esc・「閉じる」・ウィンドウの外のクリック（ウィンドウが非アクティブになる）で閉じる。Windows がウィンドウをアクティブにしなかった場合のために、出ている間は 50 ms ごとにマウスボタンと Esc を見て、新しく押されたマウスボタンがウィンドウの外なら、または Esc が新しく押されたら閉じる（カーソル位置が読めないとき＝別のデスクトップが表示中のときは見ない）。アクティブにならないときは、前面のウィンドウが同じデスクトップにある場合に限り AttachThreadInput で前面に出す。
 - ウィンドウは1つだけ使い、出ている間に次の翻訳をしたら中身を置き換える。依頼ごとに世代番号を増やし（閉じたときも増やす）、古い世代の結果は捨てる。
 - **設定**：「⚙ 設定」の「ホットキー翻訳」で、使う／使わないとキーを変える。保存先は設定ファイルの `hotkey`（`{"enabled": true, "key": "Ctrl+Alt+T"}` が既定。キーは QKeySequence の PortableText）。`update_settings` で保存するので、`default`・`cache`・`ui_language` などほかのキーは消えない。キーは Ctrl・Alt・Win のどれかと、英数字・F1〜F24・Space などの組み合わせだけ（Shift だけ・修飾キー無しは不可）。ダイアログを開いている間はホットキーを外し（今のキーを入力欄で押せるように）、閉じたら登録し直す。
-- **登録**：起動時にメイン画面のウィンドウへ RegisterHotKey（MOD_NOREPEAT 付き）で登録し、WM_HOTKEY はメイン画面の `WndProc` で受ける（トレイに隠れていても動く）。登録に失敗したら（ほかのアプリが使用中など）、メイン画面の状態表示（赤字。Win32 のエラー番号付き）とトレイの通知で知らせ、起動は続ける。終了時・設定の変更時は UnregisterHotKey する。
+- **登録**：起動時にメイン画面のウィンドウへ RegisterHotKey（MOD_NOREPEAT 付き）で登録し、WM_HOTKEY はメイン画面の `WndProc` で受ける（トレイに隠れていても動く）。登録に失敗したら（ほかのアプリが使用中など）、メイン画面の状態表示の2行目（赤字。Win32 のエラー番号付き。直し方はツールチップ）とトレイの通知で知らせ、起動は続ける。終了時・設定の変更時は UnregisterHotKey する。
 - トレイの「終了」は、訳文のウィンドウを閉じてから、メニューの処理が終わった後で終了する（訳文のウィンドウが開いてアクティブなままメニューの中から終了すると、終了しないことがあった）。
 
 ## 画面の表示言語
@@ -217,7 +232,7 @@ GUI で利用者が承認したときだけ、TinyHonyakuRouter がその方向�
 
 ## ビルドと配布
 
-ソース版（Python 版）の ZIP とアプリ内アップデート（`updater.py`）は、Python 版と一緒に 2026-12-09 にやめた。配布するのは Windows 版の ZIP（C# 版の exe）だけで、更新は上記「Windows 10（1809 以降）/ 11 x64 版の使い方」の手順で入れ替える。
+ソース版（Python 版）の ZIP とアプリ内アップデート（`updater.py`）は、Python 版と一緒に 2026-12-09 にやめた。配布するのは Windows 版の ZIP（C# 版の exe）だけ。C# 版には 2026-12-12 に、アプリからの更新を作り直した（上記「アプリからの更新」）。
 
 - ビルドは .NET SDK（`dotnet`）とインターネット接続（Bergamot とライセンス文の取得）がある Windows x64 で、PowerShell から `.\build-release.ps1 -Version 0.2.0` を実行する。版の番号はリポジトリ直下の `version.json`（版の指定を省くとその版を使う）。`dist\Windows-TinyHonyakuRouter-0.2.0.zip` を作る。`-OutputDir <フォルダ>` で置き場所を変えられる（公開済みの ZIP を上書きせずに試すとき）。`build.bat` からも同じビルドを実行できる（`build.bat`、`build.bat 0.2.0`、`build.bat 0.2.0 -OutputDir <フォルダ>`）。ビルドはローカルで完結し、リリースのタグは `version.json` の版に `v` を付ける。同じソースから作り直すと、同じ sha256 の ZIP になる（2026-12-09 に2回作って確認）。
 - Windows 版の ZIP は `csharp\TinyHonyakuRouter` を `dotnet build`（Release、`-p:Version=<版>`）で作り、次だけを入れる（ほかのファイルがあればビルドを止める）：`TinyHonyakuRouter.exe`・`TinyHonyakuRouter.exe.config`、WebView2 の DLL 3つ（`Microsoft.Web.WebView2.Core.dll`・`Microsoft.Web.WebView2.WinForms.dll`・`WebView2Loader.dll`。`Microsoft.Web.WebView2.Wpf.dll` と `runtimes\` は入れない）、`bergamot\`（Bergamot の worker 3つ・版を示す `package.json`・それを動かすページ `host.html`・`host.js`）、同梱の辞書、文書（`LICENSE`・`THIRD_PARTY_NOTICES.md`・`DESIGN.md`・`licenses\`）。Bergamot は `csharp\tools\fetch-bergamot.ps1` が npm レジストリから `@browsermt/bergamot-translator` 0.4.9 の tgz を取得し、そこに書いた sha512（以前の `package-lock.json` の `integrity` と同じ値）と照合してから取り出し、その worker を入れる（Node.js・npm・`node_modules` は使わない。開発用のビルドの `csharp.bat`・`csharp\test.bat` も同じ道具で `csharp\out\bergamot-0.4.9` に取り出したものを使う）。OPUS-MT の追加部品とモデルは入れない（別配布。「OPUS-MT の配布ファイルの作り方」）。大きさは「進み具合」の「配布」。
@@ -351,7 +366,7 @@ dotnet build csharp/TinyHonyakuRouter -c Release
   - MTranServer・Ollama：Python 版と同じ依頼・同じエラーの文（プロキシは通さない）。
   - ctranslate2：一覧にはモデルを「CTranslate2 add-on is not installed」として出し、依頼は 409（未対応のモデル・方向は今と同じ 422）。Python 版がキャッシュに入れた ctranslate2 の訳は、Python 版と同じくキャッシュから返す。
   - 画面（順番の 5。2026-12-09）：Python 版の画面（`tinyhonyakurouter_gui.pyw`・`quick_translate.py`）を、構成・配置・文言・表示言語（日本語と英語）を同じにして移した。メインウィンドウ（`Gui\MainWindow.cs`）、トレイ（表示・クリップボードを翻訳・スタートアップの登録／解除・終了。× でトレイにしまう）、アイコン（紺から青の角丸の四角に白の「A ⇄ あ」。`Gui\AppIcon.cs`）、ホットキー（`RegisterHotKey`）と小さな訳文のウィンドウ（当時の `QuickTranslate.cs`。今は `Gui\Quick`）、モデル管理（フォルダを開くを含む）、ダウンロードの確認・進み具合（API の 409 のときの確認も）、設定、辞書の編集（当時の `Gui\Dialogs.cs`。今は `Gui\Dialogs` と `Gui\Common\DialogBase.cs`）。ホットキーとクリップボードの翻訳は、Python 版と同じくメインウィンドウで選んでいるエンジンを先に使う。
-  - アップデート：Python 版の更新の画面（`updater.py`）は移さず、「v… · 更新」で Python 版の Windows 版と同じ手動更新の手順を出し、その「リリースページを開く」でリリースページ（`https://github.com/Buri28/TinyHonyakuRouter/releases`）を開く。
+  - アップデート：Python 版の更新の画面（`updater.py`）は移さず、初めは手動更新の手順とリリースページだけを出していた。2026-12-12 にアプリから更新できるようにした（「アプリからの更新」）。
   - 内蔵モデルの取得：Remote Settings の添付ファイルは zstd で圧縮されている。Python 版は Node.js で展開していたが、C# 版は Node.js を持たないので、zstd の展開を自前で持つ（`Zstd.cs`。辞書なし。展開後は大きさと sha256 で照合する）。
   - ctranslate2：追加部品（順番の 6）が無い間も、モデル管理に追加部品と3つのモデルを「未ダウンロード」として出し、承認の後に追加部品とモデルを取得・照合する（「各エンジンの扱い」）。Python 版がキャッシュに入れた ctranslate2 の訳は、追加部品が無くてもキャッシュから返す（Python 版と同じ）。取得元は、環境変数 `TINYHONYAKUROUTER_OPUS_MT_SOURCE`、exe の隣の `opus-mt`（追加部品の ZIP があるとき）、既定の GitHub のリリース（タグ `opus-mt-v1`）の順に使う。
   - 待ち受けのポートを使えないとき：Python 版の GUI と同じく、画面に理由（ポートを使用中など）を出してアプリは動き続ける（ポートを使っているプロセスは止めない）。以前の「終了コード 2 で終わる」はやめた。ログは `%LOCALAPPDATA%\TinyHonyakuRouter\TinyHonyakuRouter.log`。

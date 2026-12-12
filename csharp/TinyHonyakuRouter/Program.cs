@@ -4,8 +4,11 @@
 //   --startup  自動起動。ウィンドウを出さずにトレイで動く。ほかに起動していても、そのウィンドウを出させない（Python 版の GUI と同じ）
 //   --quit     動いている TinyHonyakuRouter（同じポート）を終了させて終わる
 //   --setup-startup  MyBeatSaberStats・MapMemo の導入処理用。自動起動を1回だけ登録して終わる（SetupStartup）。
-//                    Windows の表示言語が日本語なら、同梱の辞書も1回だけ写して選ぶ（BundledDictionary）
-// ふつうの起動では、同梱の辞書に増えた語を利用者の辞書に足す（BundledDictionary.MergeNewKeys）。
+//                    同梱の辞書も1回だけ写し、新規の導入なら選ぶ（BundledDictionary）
+//   --apply-update   更新の差し替え役（AppUpdate が作業フォルダーの写しに付けて起動する）
+//   --updated  更新の後の最初の起動（AppUpdate）
+// ふつうの起動では、辞書を選んだことが無ければ「なし」と記録し（BundledDictionary.RecordNone）、
+// 同梱の辞書に増えた語を利用者の辞書に足す（BundledDictionary.MergeNewKeys）。
 using System;
 using System.Drawing;
 using System.Linq;
@@ -29,6 +32,7 @@ namespace TinyHonyakuRouter
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) => Log.Write("unhandled: " + e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("unhandled (exiting): " + e.ExceptionObject);
+            if (args.Length > 0 && args[0] == AppUpdate.ApplyArgument) return AppUpdate.Apply(Application.ExecutablePath);
             int port;
             try { port = AppEnv.ApiPort; }
             catch (InvalidOperationException error)
@@ -50,9 +54,16 @@ namespace TinyHonyakuRouter
             if (instance == null) return 0;  // ほかの TinyHonyakuRouter が動いている（そちらに知らせた）
             using (instance)
             {
+                var updated = args.Contains(AppUpdate.UpdatedArgument);
+                if (!AppUpdate.Recover(System.IO.Path.GetDirectoryName(Application.ExecutablePath), updated))
+                {
+                    Log.Write("an update is replacing the files; exiting");
+                    return 0;
+                }
                 I18n.SetLanguage(I18n.Resolve(Settings.LoadUiLanguage()));
+                RecordNoDictionary();
                 MergeBundledDictionary(System.IO.Path.GetDirectoryName(Application.ExecutablePath));
-                using (var app = new AppContext(port, instance, startup: args.Contains("--startup")))
+                using (var app = new AppContext(port, instance, startup: args.Contains("--startup"), updated: updated))
                 {
                     Application.Run(app);
                     return 0;
@@ -63,7 +74,7 @@ namespace TinyHonyakuRouter
         /// <summary>--setup-startup：MyBeatSaberStats・MapMemo の導入処理が呼ぶ。画面を出さずに
         /// 自動起動を1回だけ登録して終わる（WindowsStartup.SetupOnce）。結果（registered・kept）を標準出力に書く。
         /// 終了コード：0 成功、6 登録できなかった、7 登録したが記録できなかった（理由は標準エラー出力）。
-        /// その後、同梱の辞書を扱う（SetupDictionary。結果と終了コードには影響しない）。</summary>
+        /// その前に、同梱の辞書を扱う（SetupDictionary。結果と終了コードには影響しない）。</summary>
         static int SetupStartup()
         {
             // コンソールの無い exe の標準出力・標準エラー出力は ANSI のコードページになるので、UTF-8 で書く
@@ -72,6 +83,8 @@ namespace TinyHonyakuRouter
             using (var output = new System.IO.StreamWriter(Console.OpenStandardOutput(), utf8) { AutoFlush = true })
             using (var errors = new System.IO.StreamWriter(Console.OpenStandardError(), utf8) { AutoFlush = true })
             {
+                // 自動起動の登録は設定を書くので、その前に辞書を扱う（設定の有無で新規の導入かどうかを決める）
+                SetupDictionary(System.IO.Path.GetDirectoryName(Application.ExecutablePath));
                 int code;
                 try
                 {
@@ -93,9 +106,16 @@ namespace TinyHonyakuRouter
                     errors.WriteLine(error.Message);
                     code = 6;
                 }
-                SetupDictionary(System.IO.Path.GetDirectoryName(Application.ExecutablePath));
                 return code;
             }
+        }
+
+        /// <summary>起動のとき、辞書を選んだことが無ければ「なし」と記録する（BundledDictionary.RecordNone）。
+        /// 失敗してもログに残すだけで、起動は続ける（辞書は「なし」と同じ扱い）。</summary>
+        internal static void RecordNoDictionary()
+        {
+            try { BundledDictionary.RecordNone(); }
+            catch (Exception error) { Log.Write("record-dictionary: " + error.Message); }
         }
 
         /// <summary>起動のとき、同梱の辞書に増えた語を利用者の辞書に足す（BundledDictionary.MergeNewKeys）。
@@ -106,7 +126,7 @@ namespace TinyHonyakuRouter
             catch (Exception error) { Log.Write("merge-dictionary: " + error.Message); }
         }
 
-        /// <summary>--setup-startup の中で、自動起動とは別に同梱の辞書を一度だけ写して選ぶ（BundledDictionary.SetupOnce）。
+        /// <summary>--setup-startup の中で、自動起動とは別に同梱の辞書を一度だけ写し、新規の導入なら選ぶ（BundledDictionary.SetupOnce）。
         /// 失敗してもログに残すだけで、自動起動の結果（標準出力・終了コード）は変えない。</summary>
         internal static void SetupDictionary(string exeFolder)
         {
@@ -122,7 +142,7 @@ namespace TinyHonyakuRouter
         readonly Gui.MainWindow window;
         bool quitting;
 
-        public AppContext(int port, SingleInstance instance, bool startup)
+        public AppContext(int port, SingleInstance instance, bool startup, bool updated)
         {
             host = new Form { ShowInTaskbar = false, Text = "TinyHonyakuRouter", FormBorderStyle = FormBorderStyle.None, Size = new Size(1, 1) };
             host.CreateControl();
@@ -139,6 +159,7 @@ namespace TinyHonyakuRouter
                 Post(window.Restore);
             };
             if (!startup) window.Show();
+            else if (updated) window.NotifyUpdated();  // 画面を出さずに更新した：終わったことをトレイで知らせる
         }
 
         void Post(Action action)

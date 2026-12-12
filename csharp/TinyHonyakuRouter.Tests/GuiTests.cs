@@ -61,6 +61,9 @@ namespace TinyHonyakuRouter.Tests
             readonly Func<List<StorageRow>> catalog = ModelStorageDialog.LoadCatalog;
             readonly Func<string, bool> reveal = ModelStorageDialog.RevealFolder;
             readonly Func<string, bool> openUrl = MainWindow.OpenUrl;
+            readonly Func<DownloadCancel, UpdateRelease> findUpdate = MainWindow.FindUpdate;
+            readonly string updateFolder = MainWindow.UpdateFolder;
+            readonly Action<string, Version, bool> launchUpdate = MainWindow.LaunchUpdate;
             readonly List<IDisposable> owned = new List<IDisposable>();
             public readonly List<string> Copied = new List<string>();
             public readonly List<(string Title, string Text)> Notified = new List<(string, string)>();
@@ -82,6 +85,10 @@ namespace TinyHonyakuRouter.Tests
                 QuickPopup.WriteClipboard = Copied.Add;
                 MainWindow.Notify = (tray, title, text) => Notified.Add((title, text));
                 MainWindow.StartOnCreate = false;
+                // 新しい版の確認は GitHub へ行かず、exe の差し替えも始めない
+                MainWindow.FindUpdate = cancel => throw new Exception("checked for an update");
+                MainWindow.UpdateFolder = Path.Combine(EnvScope.Current.Root, "app");
+                MainWindow.LaunchUpdate = (work, version, hidden) => throw new Exception("launched " + work);
                 MainWindow.OpenUrl = url => throw new Exception("opened " + url);
                 ModelStorageDialog.RevealFolder = path => throw new Exception("revealed " + path);
             }
@@ -121,6 +128,9 @@ namespace TinyHonyakuRouter.Tests
                 MainWindow.StartOnCreate = startOnCreate;
                 MainWindow.Notify = notify;
                 MainWindow.OpenUrl = openUrl;
+                MainWindow.FindUpdate = findUpdate;
+                MainWindow.UpdateFolder = updateFolder;
+                MainWindow.LaunchUpdate = launchUpdate;
                 ModelStorageDialog.LoadCatalog = catalog;
                 ModelStorageDialog.RevealFolder = reveal;
             }
@@ -654,14 +664,19 @@ namespace TinyHonyakuRouter.Tests
             {
                 NativeInput.Register = (hwnd, mods, vk) => Hotkeys.ErrorHotkeyAlreadyRegistered;
                 var window = Window(scope);
-                Check.True(window.HotkeyStatus.Text.Contains("を登録できませんでした"), window.HotkeyStatus.Text);
-                Check.True(window.HotkeyStatus.Text.Contains("1409"), "code");
+                Check.Equal("ホットキー:Ctrl+Alt+T (登録できませんでした。エラー 1409)", window.HotkeyStatus.Text, "status");
                 Check.Equal(1, scope.Notified.Count, "notified once");
                 Check.Equal("ホットキーを登録できませんでした", scope.Notified[0].Title, "notify title");
+                Check.True(scope.Notified[0].Text.Contains("「⚙ 設定」で別のキーにしてください"), scope.Notified[0].Text);
                 Check.True(window.Hotkey.Registered == null, "not registered");
                 I18n.SetLanguage("en");
                 window.Retranslate();
-                Check.True(window.HotkeyStatus.Text.Contains("Could not register the hotkey"), window.HotkeyStatus.Text);
+                Check.Equal("Hotkey:Ctrl+Alt+T (could not be registered; error 1409)", window.HotkeyStatus.Text, "en status");
+                window.ApplyHotkey((true, "Shift+T"));
+                Check.Equal("Hotkey:Shift+T (this key cannot be used)", window.HotkeyStatus.Text, "en invalid");
+                I18n.SetLanguage("ja");
+                window.Retranslate();
+                Check.Equal("ホットキー:Shift+T (使えないキーです)", window.HotkeyStatus.Text, "invalid");
             }
         }
 
@@ -675,11 +690,13 @@ namespace TinyHonyakuRouter.Tests
                 var window = Window(scope);
                 Check.Equal("Ctrl+Alt+T", window.Hotkey.Registered, "registered");
                 Check.Equal($"on {Hotkeys.ModControl | Hotkeys.ModAlt} {(int)'T'} True", calls[0], "register call");
-                Check.Equal("ホットキー: Ctrl+Alt+T（選んだ文字を翻訳）", window.HotkeyStatus.Text, "status");
+                Check.Equal("ホットキー:Ctrl+Alt+T (選んだ文字を翻訳)", window.HotkeyStatus.Text, "status");
+                window.ApplyHotkey((true, "Meta+Shift+F2"));
+                Check.Equal("ホットキー:Shift+Win+F2 (選んだ文字を翻訳)", window.HotkeyStatus.Text, "changed in Settings");
                 window.ApplyHotkey((false, "Ctrl+Alt+T"));
                 Check.Equal("off True", calls.Last(), "unregistered on the window");
                 Check.True(window.Hotkey.Registered == null, "none");
-                Check.Equal("ホットキー: オフ", window.HotkeyStatus.Text, "off");
+                Check.Equal("ホットキー:オフ", window.HotkeyStatus.Text, "off");
                 Check.Equal(0, scope.Notified.Count, "no notification");
             }
         }
@@ -689,10 +706,10 @@ namespace TinyHonyakuRouter.Tests
             using (var scope = new GuiScope())
             {
                 var window = Window(scope);
-                var texts = window.TrayMenu.Items.OfType<ToolStripMenuItem>().Select(item => item.Text);
+                var texts = window.TrayMenu.Items.OfType<ToolStripMenuItem>().Where(item => item.Available).Select(item => item.Text);
                 Check.Equal("画面を表示|クリップボードを翻訳|ログイン時に自動起動|自動起動を解除|アンインストール|終了",
                     string.Join("|", texts), "tray");
-                Check.Equal(2, window.TrayMenu.Items.OfType<ToolStripSeparator>().Count(), "separators");
+                Check.Equal(2, window.TrayMenu.Items.OfType<ToolStripSeparator>().Count(item => item.Available), "separators");
             }
         }
 
@@ -823,11 +840,34 @@ namespace TinyHonyakuRouter.Tests
                     var window = scope.Own(new MainWindow(port));
                     window.Start();
                     Check.Equal("start_failed", window.State, "state");
-                    Check.Equal("起動失敗", window.Status.Text, "status");
+                    Check.Equal("起動失敗 (http://127.0.0.1)", window.Status.Text, "status");
                     Check.True(window.Output.Text.Contains(port.ToString()), window.Output.Text);
                     Check.True(window.Server == null, "no server");
                 }
                 finally { busy.Stop(); }
+            }
+        }
+
+        public static void WindowStatusLineShowsStateAndAddressWithoutPort()
+        {
+            using (var scope = new GuiScope())
+            {
+                var port = FreePort();
+                var window = scope.Own(new MainWindow(port));
+                window.SendRequest = (path, payload) => { };
+                Check.Equal("停止中 (http://127.0.0.1)", window.Status.Text, "before the start");
+                window.Start();
+                Check.Equal("稼働中 (http://127.0.0.1)", window.Status.Text, "running");
+                Check.Equal(port, window.Server.Port, "the real port is unchanged");
+                Check.Equal("Tiny Honyaku Router · 稼働中", window.Tray.Text, "tray");
+                I18n.SetLanguage("en");
+                window.Retranslate();
+                Check.Equal("Running (http://127.0.0.1)", window.Status.Text, "en running");
+                window.Stop();
+                Check.Equal("Stopped (http://127.0.0.1)", window.Status.Text, "en stopped");
+                I18n.SetLanguage("ja");
+                window.Retranslate();
+                Check.Equal("停止中 (http://127.0.0.1)", window.Status.Text, "stopped");
             }
         }
 
@@ -858,11 +898,9 @@ namespace TinyHonyakuRouter.Tests
                 var window = Window(scope);
                 window.SendRequest = (path, payload) => { };
                 Check.True(Engines.Selection == null, "no list yet");
-                Check.Equal("MyBeatSaberStats・MapMemo などの翻訳: 未設定（利用可能なエンジンを順に使用）", window.DefaultLabel.Text, "label before list");
                 window.Completed(window.Generation, "/engines", list, "");
                 // 何も保存していない：画面に出ている先頭（ctranslate2）を、そのまま使う。一覧の表示だけでは保存しない
                 Check.Equal(("ctranslate2", "opus-mt-en-ja"), Engines.Selection.Value, "shown engine");
-                Check.Equal("MyBeatSaberStats・MapMemo などの翻訳: ctranslate2（モデルは翻訳元の言語に合うもの）", window.DefaultLabel.Text, "label");
                 Check.True(Settings.LoadDefault() == null, "not saved by the list");
                 Check.True(!Descendants(window).OfType<Button>().Any(b => b.Text == "既定にする"), "no Set default button");
                 // 利用者が builtin を選ぶ
@@ -882,7 +920,6 @@ namespace TinyHonyakuRouter.Tests
                 Settings.SaveDefault("ctranslate2", "opus-mt-ja-en");
                 window.Stop();
                 Check.True(Engines.Selection == null, "stopped");
-                Check.Equal("MyBeatSaberStats・MapMemo などの翻訳: ctranslate2（モデルは翻訳元の言語に合うもの）", window.DefaultLabel.Text, "saved while stopped");
                 window.Completed(window.Generation, "/engines", list, "");
                 Check.Equal(("ctranslate2", "opus-mt-ja-en"), Engines.Selection.Value, "restored saved choice");
                 // 保存した選択が一覧に無い（止まっている）：画面に出ているものを使い、保存した選択は消さない
@@ -899,10 +936,6 @@ namespace TinyHonyakuRouter.Tests
                 Check.Equal("{\"hotkey\": broken", File.ReadAllText(AppEnv.SettingsFile), "broken settings kept");
                 Check.Equal(("builtin", Engines.BuiltinModel), Engines.Selection.Value, "still used while running");
                 File.Delete(AppEnv.SettingsFile);
-                // 英語の画面
-                I18n.SetLanguage("en");
-                window.Retranslate();
-                Check.Equal("Translations for MyBeatSaberStats, MapMemo, etc.: builtin (model matching the source language)", window.DefaultLabel.Text, "en label");
             }
             Check.True(Engines.Selection == null, "cleared when the window closes");
         }
@@ -963,31 +996,6 @@ namespace TinyHonyakuRouter.Tests
                     Check.Equal("ollama|オラマ訳|True", $"{fields["engine"]}|{fields["translation"]}|{fields["cached"]}", "ollama cache");
                 }
                 finally { Engines.Selection = null; }
-            }
-        }
-
-        public static void UpdateButtonOpensTheReleasePage()
-        {
-            using (var scope = new GuiScope())
-            {
-                var window = Window(scope);
-                Check.Equal("v0.1.0 · 更新", window.UpdateButton.Text, "button");
-                window.Show();  // 隠れたボタンは押せない
-                var opened = new List<string>();
-                MainWindow.OpenUrl = url => { opened.Add(url); return true; };
-                // ヘルプのダイアログで「リリースページを開く」を押す
-                EventHandler press = null;
-                press = (s, e) =>
-                {
-                    var box = Application.OpenForms.OfType<MessageDialog>().FirstOrDefault(f => f.Visible);
-                    if (box == null) return;
-                    Application.Idle -= press;
-                    Check.Equal("アップデート", box.Text, "title");
-                    Descendants(box).OfType<Button>().First(b => b.Text == I18n.Tr("update.open_page")).PerformClick();
-                };
-                Application.Idle += press;
-                window.UpdateButton.PerformClick();
-                Check.Equal(MainWindow.ReleasePage, opened.SingleOrDefault(), "release page");
             }
         }
 

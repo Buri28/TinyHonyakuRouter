@@ -1,4 +1,8 @@
 {
+ "status.line": {
+  "ja": "{state} (http://127.0.0.1)",
+  "en": "{state} (http://127.0.0.1)"
+ },
  "status.running": {
   "ja": "稼働中",
   "en": "Running"
@@ -304,18 +308,26 @@
   "en": "from cache"
  },
  "hotkey.status_ok": {
-  "ja": "ホットキー: {hotkey}（選んだ文字を翻訳）",
-  "en": "Hotkey: {hotkey} (translate selected text)"
+  "ja": "ホットキー:{hotkey} (選んだ文字を翻訳)",
+  "en": "Hotkey:{hotkey} (translate selected text)"
  },
  "hotkey.status_off": {
-  "ja": "ホットキー: オフ",
-  "en": "Hotkey: off"
+  "ja": "ホットキー:オフ",
+  "en": "Hotkey:off"
  },
  "hotkey.status_failed": {
+  "ja": "ホットキー:{hotkey} (登録できませんでした。エラー {code})",
+  "en": "Hotkey:{hotkey} (could not be registered; error {code})"
+ },
+ "hotkey.status_invalid": {
+  "ja": "ホットキー:{hotkey} (使えないキーです)",
+  "en": "Hotkey:{hotkey} (this key cannot be used)"
+ },
+ "hotkey.help_failed": {
   "ja": "ホットキー {hotkey} を登録できませんでした（ほかのアプリが使用中の可能性があります。エラー {code}）。「⚙ 設定」で別のキーにしてください。",
   "en": "Could not register the hotkey {hotkey} (another app may be using it; error {code}). Choose another key in \"⚙ Settings\"."
  },
- "hotkey.status_invalid": {
+ "hotkey.help_invalid": {
   "ja": "ホットキー {hotkey} は使えません。「⚙ 設定」で別のキーにしてください。",
   "en": "The hotkey {hotkey} cannot be used. Choose another key in \"⚙ Settings\"."
  },
@@ -330,18 +342,6 @@
  "stop.discarded": {
   "ja": "停止したため、処理中の要求の結果は表示しません。",
   "en": "Stopped. The result of the running request will not be shown."
- },
- "default.label": {
-  "ja": "MyBeatSaberStats・MapMemo などの翻訳: {value}",
-  "en": "Translations for MyBeatSaberStats, MapMemo, etc.: {value}"
- },
- "default.engine": {
-  "ja": "{engine}（モデルは翻訳元の言語に合うもの）",
-  "en": "{engine} (model matching the source language)"
- },
- "default.none": {
-  "ja": "未設定（利用可能なエンジンを順に使用）",
-  "en": "Not set (first available engine is used)"
  },
  "busy.loading": {
   "ja": "一覧を取得中…",
@@ -599,25 +599,133 @@
   "ja": "Ollama でモデルを使用中です",
   "en": "Ollama is using the model"
  },
- "update.windows_button": {
+ "update.button": {
   "ja": "v{version} · 更新",
   "en": "v{version} · Update"
  },
- "update.windows_tip": {
-  "ja": "Windows 版の手動更新手順を表示",
-  "en": "Show manual update steps for Windows"
+ "update.button_new": {
+  "ja": "v{version} に更新",
+  "en": "Update to v{version}"
  },
- "update.windows_help": {
-  "ja": "Windows 版 v{version} を使用中です。\n\nリリースページから新版の Windows-TinyHonyakuRouter-<版>.zip を取得し、別のフォルダーに展開します。\nトレイからこのアプリを終了し、新しいフォルダーの TinyHonyakuRouter.exe を起動してください。\n自動起動を使っている場合は、新しいアプリのトレイから「ログイン時に自動起動」を選び直します。",
-  "en": "You are running Windows version v{version}.\n\nDownload the new Windows-TinyHonyakuRouter-<version>.zip from Releases and extract it to a new folder.\nQuit this app from the tray, then launch TinyHonyakuRouter.exe from the new folder.\nIf you use automatic startup, select “Start at sign-in” again in the new app’s tray menu."
+ "update.button_checking": {
+  "ja": "確認中…",
+  "en": "Checking…"
+ },
+ "update.tip": {
+  "ja": "新しい版があるか確認します",
+  "en": "Check for a new version"
+ },
+ "update.tip_new": {
+  "ja": "新しい版があります",
+  "en": "A new version is available"
+ },
+ "update.tray_tip": {
+  "ja": "v{version} に更新できます",
+  "en": "v{version} available"
+ },
+ "update.title": {
+  "ja": "アップデート",
+  "en": "Update"
+ },
+ "update.latest": {
+  "ja": "v{version} は最新版です。",
+  "en": "v{version} is the latest version."
+ },
+ "update.check_failed": {
+  "ja": "新しい版を確認できませんでした。\n{error}",
+  "en": "Could not check for a new version.\n{error}"
+ },
+ "update.confirm": {
+  "ja": "v{version} に更新しますか？（使用中: v{current}）\nダウンロードは {size} です。\n更新の後、自動で起動し直します。\n設定・辞書・モデルはそのまま残ります。",
+  "en": "Update to v{version}? (Current: v{current})\nThe download is {size}.\nThe app restarts after the update.\nYour settings, dictionaries, and models are kept."
+ },
+ "update.start": {
+  "ja": "更新",
+  "en": "Update"
+ },
+ "update.notes": {
+  "ja": "変更点を見る",
+  "en": "View changes"
+ },
+ "update.progress": {
+  "ja": "v{version} をダウンロードしています…",
+  "en": "Downloading v{version}…"
+ },
+ "update.waiting": {
+  "ja": "ほかのウィンドウを閉じると、更新を続けます。",
+  "en": "Close the other windows to continue the update."
+ },
+ "update.restarting": {
+  "ja": "更新しています。まもなく起動し直します…",
+  "en": "Updating. The app will restart shortly…"
+ },
+ "update.done": {
+  "ja": "v{version} に更新しました。",
+  "en": "Updated to v{version}."
+ },
+ "update.failed": {
+  "ja": "更新できませんでした。\n{error}",
+  "en": "Could not update.\n{error}"
+ },
+ "update.failed_restored": {
+  "ja": "更新できませんでした。元の版のまま使えます。\n{error}",
+  "en": "Could not update. You can keep using the current version.\n{error}"
+ },
+ "update.failed_broken": {
+  "ja": "更新できず、元の版にも戻せませんでした。\nリリースページから ZIP を取得し、別のフォルダーに展開して起動してください。\n{error}",
+  "en": "Could not update or restore the previous version.\nDownload the ZIP from the release page, extract it to another folder, and start the app from there.\n{error}"
+ },
+ "update.manual": {
+  "ja": "自動では更新できません。\n{reason}\n\n手動で更新するには、リリースページから Windows-TinyHonyakuRouter-{version}.zip を取得し、別のフォルダーに展開します。\nこのアプリを終了し、新しい TinyHonyakuRouter.exe を起動してください。\n自動起動を使っている場合は、新しい版のトレイから「ログイン時に自動起動」を選び直します。",
+  "en": "This app cannot update itself.\n{reason}\n\nTo update manually, download Windows-TinyHonyakuRouter-{version}.zip from the release page and extract it to another folder.\nQuit this app, then start the new TinyHonyakuRouter.exe.\nIf you use automatic startup, select “Start at sign-in” again in the new version’s tray menu."
  },
  "update.open_page": {
   "ja": "リリースページを開く",
   "en": "Open release page"
  },
- "update.title": {
-  "ja": "アップデート",
-  "en": "Update"
+ "update.err.no_hash": {
+  "ja": "ダウンロードしたファイルを照合するためのハッシュが公開されていません。",
+  "en": "No hash is published to verify the download."
+ },
+ "update.err.hash": {
+  "ja": "ダウンロードしたファイルが壊れています。\n時間をおいて、もう一度更新してください。",
+  "en": "The downloaded file is damaged.\nWait a while, then update again."
+ },
+ "update.err.not_packaged": {
+  "ja": "配布用の ZIP から展開したフォルダーではありません。",
+  "en": "This folder was not extracted from a release ZIP."
+ },
+ "update.err.not_writable": {
+  "ja": "フォルダーに書き込めません: {folder}",
+  "en": "Cannot write to the folder: {folder}"
+ },
+ "update.err.package": {
+  "ja": "ダウンロードした ZIP の内容が正しくありません: {detail}",
+  "en": "The downloaded ZIP is not valid: {detail}"
+ },
+ "update.err.model_download": {
+  "ja": "モデルのダウンロードが終わってから更新してください。",
+  "en": "Update after the model download has finished."
+ },
+ "update.err.helper": {
+  "ja": "更新の処理を開始できませんでした。",
+  "en": "Could not start the update."
+ },
+ "update.err.not_closed": {
+  "ja": "Tiny Honyaku Router が終了しませんでした。\nトレイから終了してから、もう一度更新してください。",
+  "en": "Tiny Honyaku Router did not quit.\nQuit it from the tray, start it again, then update."
+ },
+ "update.err.in_use": {
+  "ja": "ファイルが使用中です: {name}\nほかに開いている Tiny Honyaku Router があれば終了してから、もう一度更新してください。",
+  "en": "A file is in use: {name}\nQuit any other running Tiny Honyaku Router, then update again."
+ },
+ "update.err.write": {
+  "ja": "ファイルを書き換えられません: {name}",
+  "en": "Cannot replace the file: {name}"
+ },
+ "update.err.start": {
+  "ja": "新しい版を起動できませんでした。",
+  "en": "The new version did not start."
  },
  "download.title": {
   "ja": "モデルのダウンロード",
