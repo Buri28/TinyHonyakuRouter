@@ -368,6 +368,25 @@ namespace TinyHonyakuRouter.Tests
             }
         }
 
+        public static void UpdateRestartRequiresTheNewProcessToServeTheApi()
+        {
+            Environment.SetEnvironmentVariable("TINYHONYAKUROUTER_UPDATE_SOURCE", "0");
+            var exe = typeof(AppUpdate).Assembly.Location;
+            var args = AppUpdate.UpdatedArgument + " --startup";
+            using (var server = new MockServer((method, path, body, stream) => MockServer.Head(stream, 404, "text/plain", 0)))
+            {
+                Environment.SetEnvironmentVariable("TINYHONYAKUROUTER_PORT", server.Port.ToString());
+                Check.True(!AppUpdate.Starts(exe, args), "port held by another process");
+            }
+            var port = FreePort();
+            Environment.SetEnvironmentVariable("TINYHONYAKUROUTER_PORT", port.ToString());
+            using (SingleInstance.Acquire(port, show: false))
+                Check.True(!AppUpdate.Starts(exe, args), "another instance makes the child exit without starting");
+
+            try { Check.True(AppUpdate.Starts(exe, args), "child starts and confirms the listening API"); }
+            finally { SingleInstance.NotifyExisting(SingleInstance.ServerName(port), "quit"); }
+        }
+
         public static void UpdateStoppedHalfwayIsRestoredAtTheNextStart()
         {
             using (var scope = new UpdateScope())

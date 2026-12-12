@@ -66,7 +66,7 @@ v0.1.1 以前を使っている場合や、アプリから更新できない場�
 2. 古い版をトレイから「終了」し、新しい `TinyHonyakuRouter.exe` を起動します。
 3. 自動起動を使っている場合は、新しい版のトレイから「ログイン時に自動起動」を選び直します。
 
-MyBeatSaberStats・MapMemo の起動ボタンは、導入先の `%LOCALAPPDATA%\TinyHonyakuRouter\app` にある exe を開きます。
+MyBeatSaberStats・MapMemo から入れた場合は、旧版を終了してから、導入先の `%LOCALAPPDATA%\TinyHonyakuRouter\app` に新しい ZIP を展開して本体を入れ替えます。両アプリの起動ボタンはこのフォルダーの exe を開きます。
 
 ## モデル
 

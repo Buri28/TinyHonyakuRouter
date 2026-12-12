@@ -22,7 +22,7 @@ namespace TinyHonyakuRouter
     static class Program
     {
         /// <summary>終了コード：0 正常、3 設定の誤り（ポートの値など）、4 二重起動の確認に失敗。待ち受けのポートを使えないときは
-        /// 画面に「起動失敗」と理由を出して動き続ける（Python 版の GUI と同じ）。</summary>
+        /// 通常起動では画面に「起動失敗」と理由を出して動き続ける。更新後の起動では終了コード 5 を返す。</summary>
         [STAThread]
         static int Main(string[] args)
         {
@@ -65,6 +65,11 @@ namespace TinyHonyakuRouter
                 MergeBundledDictionary(System.IO.Path.GetDirectoryName(Application.ExecutablePath));
                 using (var app = new AppContext(port, instance, startup: args.Contains("--startup"), updated: updated))
                 {
+                    if (updated)
+                    {
+                        if (!app.ApiRunning) return 5;
+                        AppUpdate.ConfirmStarted();
+                    }
                     Application.Run(app);
                     return 0;
                 }
@@ -141,6 +146,7 @@ namespace TinyHonyakuRouter
         readonly Form host;
         readonly Gui.MainWindow window;
         bool quitting;
+        public bool ApiRunning => window.Server != null;
 
         public AppContext(int port, SingleInstance instance, bool startup, bool updated)
         {
@@ -159,7 +165,7 @@ namespace TinyHonyakuRouter
                 Post(window.Restore);
             };
             if (!startup) window.Show();
-            else if (updated) window.NotifyUpdated();  // 画面を出さずに更新した：終わったことをトレイで知らせる
+            else if (updated && ApiRunning) window.NotifyUpdated();  // 画面を出さずに更新した：終わったことをトレイで知らせる
         }
 
         void Post(Action action)

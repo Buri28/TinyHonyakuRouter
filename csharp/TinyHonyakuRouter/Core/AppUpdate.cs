@@ -49,6 +49,8 @@ namespace TinyHonyakuRouter.Core
 
         const string ExeName = "TinyHonyakuRouter.exe";
         const string WorkFolder = ".update";
+        const string ReadyEventVariable = "THR_UPDATE_READY_EVENT";
+        const string ReadyEventPrefix = @"Local\TinyHonyakuRouter-Update-";
         // 差し替えの印。写しが動いている間は開いたままにする。差し替えを始める直前に、増えるファイルの一覧を書く
         // （空なら、まだ何も差し替えていない）。終わるか元に戻したら消す。
         const string Marker = "applying";
@@ -320,16 +322,29 @@ namespace TinyHonyakuRouter.Core
         static ProcessStartInfo StartInfo(string exe, string arguments) =>
             new ProcessStartInfo(exe, arguments) { UseShellExecute = false, WorkingDirectory = Directory.GetCurrentDirectory() };
 
-        /// <summary>起動し、画面の処理が始まってからも動き続けるか（すぐに失敗して終われば false）。</summary>
-        static bool Starts(string exe, string arguments)
+        /// <summary>新版が翻訳 API の待ち受けを始めたことを確認する。</summary>
+        internal static bool Starts(string exe, string arguments)
         {
             try
             {
-                using (var process = Process.Start(StartInfo(exe, arguments)))
+                var name = ReadyEventPrefix + Guid.NewGuid().ToString("N");
+                using (var ready = new EventWaitHandle(false, EventResetMode.ManualReset, name))
                 {
-                    try { process.WaitForInputIdle(30000); }
-                    catch (InvalidOperationException) { }  // もう終わっている（下で終了コードを見る）
-                    return !process.WaitForExit(2000) || process.ExitCode == 0;
+                    var info = StartInfo(exe, arguments);
+                    info.EnvironmentVariables[ReadyEventVariable] = name;
+                    using (var process = Process.Start(info))
+                    {
+                        var timer = Stopwatch.StartNew();
+                        while (timer.Elapsed < TimeSpan.FromSeconds(30) && !process.HasExited)
+                            if (ready.WaitOne(50)) return !process.HasExited;
+                        if (!process.HasExited)
+                        {
+                            try { process.Kill(); }
+                            catch (InvalidOperationException) { }  // 終了状態を調べた直後に終わった
+                            process.WaitForExit(5000);
+                        }
+                        return false;
+                    }
                 }
             }
             catch (Win32Exception error)
@@ -337,6 +352,16 @@ namespace TinyHonyakuRouter.Core
                 Log.Write("update: start: " + error.Message);
                 return false;
             }
+        }
+
+        internal static void ConfirmStarted()
+        {
+            var name = Environment.GetEnvironmentVariable(ReadyEventVariable);
+            if (name == null || !name.StartsWith(ReadyEventPrefix, StringComparison.Ordinal)
+                || !Guid.TryParseExact(name.Substring(ReadyEventPrefix.Length), "N", out _)) return;
+            Environment.SetEnvironmentVariable(ReadyEventVariable, null);
+            if (EventWaitHandle.TryOpenExisting(name, out var ready))
+                using (ready) ready.Set();
         }
 
         /// <summary>元に戻すことにも失敗した。</summary>
