@@ -1,212 +1,135 @@
 # TinyHonyakuRouter
 
-Windowsで動く翻訳中継アプリです。\
-Bergamotを使用した内蔵エンジンがありローカル翻訳ができます。\
-翻訳する文章は外部に送信しません。\
+Windows で動く翻訳中継アプリです。\
+Bergamot を使用した内蔵エンジンで、**ローカル翻訳** ができます。\
+ローカル翻訳では、翻訳する文章を外部に送信しません。
+
 訳文の言葉を置き換える辞書を作って使えます。\
-Beat Saberの用語(日本語)を変換する「Beat Saber 日本語.json」を同梱しています。
+Beat Saber の用語（日本語）を変換する「Beat Saber 日本語.json」を同梱しています。
 
-私の制作したMyBeatSaberStats・MapMemo の翻訳エンジンとしても使用できます。
+私の制作した MyBeatSaberStats・MapMemo の翻訳エンジンとしても使用できます。
 
-## 対応している翻訳エンジン／翻訳アプリ
+## インストール
 
-- 内蔵（Bergamot）：英語→日本語と、スペイン語・フランス語・韓国語など 57 言語→英語（日本語へは英語を経由します）。アプリの中で動きます。
-- ctranslate2（OPUS-MT）：英語→日本語・日本語→英語・中国語→日本語。\
-  追加部品とモデルは、使うときに GitHub のリリース（`opus-mt-v1`）からダウンロードします。
-- MTranServer：別に起動した MTranServer に依頼を送ります。
-- Ollama：別に起動した Ollama の translategemma:4b に依頼を送ります。
+Windows 10（1809 以降）または Windows 11 の x64 環境で動作します。\
+.NET Framework 4.8 と WebView2 ランタイムが必要です。
 
-Beat Saber の MyBeatSaberStats と MapMemo は、翻訳エンジンに「TinyHonyakuRouter」を選ぶとこのアプリを使います。
+- **単体で使用する場合**は、[リリースページ](https://github.com/Buri28/TinyHonyakuRouter/releases/latest)から `Windows-TinyHonyakuRouter-` で始まる ZIP をダウンロードし、すべて展開して `TinyHonyakuRouter.exe` を起動します。
+- **MyBeatSaberStats** では「TinyHonyakuRouter を導入」を押します。導入には Python 3（`py.exe` と Tk）が必要です。
+- **MapMemo** では設定の「Install TinyHonyakuRouter」を押します。
 
-## 動作環境
+MyBeatSaberStats・MapMemo から初めて導入すると、ログイン時の自動起動と「Beat Saber 日本語.json」が設定されます。
 
-- Windows 10（1809 以降）/ 11 x64
-- .NET Framework 4.8
-- WebView2 ランタイム（Windows 11 には最初から入っています。入っていない PC では、内蔵翻訳と、英語・日本語・中国語以外の言語の判定が動きません）
+## 翻訳方法
 
-## 導入方法
+1. メインウィンドウでエンジン・モデル・翻訳方向を選択します。
+2. 原文を入力して「翻訳」を押します。
+3. モデルの取得を求められたら、取得元と容量を確認して「ダウンロード」を押します。
 
-### MyBeatSaberStats・MapMemo から入れる
+「モデル比較」を押すと、同じ原文を複数のエンジンで翻訳し、訳文を並べて確認できます。\
+「Google 翻訳で開く」を押すと、ブラウザーが開き、原文が Google 翻訳に送信されます。
 
-MyBeatSaberStats の「TinyHonyakuRouter を導入」（英語の表示では「Install TinyHonyakuRouter」）、\
-MapMemo の設定の「Install TinyHonyakuRouter」を押すと、\
-確認の後に Windows 版の ZIP を `%LOCALAPPDATA%\TinyHonyakuRouter\app` に入れて起動します。\
-入れた後のボタンは「TinyHonyakuRouter を起動」「Start TinyHonyakuRouter」になります。\
-MyBeatSaberStats の導入処理には Python 3（`py.exe` と Tk）が要ります。\
-MapMemo はゲームの中の画面で確認と進み具合を出します。
+### 他のアプリで選択した文章を翻訳する
 
-- 初めて入れたときに、ログイン時の自動起動を登録します（自分で解除した後は、入れ直しても登録し直しません）。
-- 新しく入れたときは、「Beat Saber 日本語.json」辞書を辞書フォルダーへ写して選びます（一度だけ）。すでに設定がある場合や、後で「なし」や別の辞書にした場合は、その選択を変えません。
+文章を選択して **Ctrl+Alt+T** を押すと、カーソルの近くに訳文が表示されます。\
+日本語は英語に、それ以外の言語は日本語に翻訳します。\
+コピー済みの文章は、タスクトレイの「クリップボードを翻訳」から翻訳できます。
 
-### ZIP を手で展開する
+メインウィンドウの × を押すとタスクトレイに格納されます。\
+アプリを終了するには、トレイアイコンを右クリックして「終了」を選択します。
 
-1. [リリースページ](https://github.com/Buri28/TinyHonyakuRouter/releases)から `Windows-TinyHonyakuRouter-<版>.zip` を取得し、フォルダーにすべて展開します。
-2. `TinyHonyakuRouter.exe` を起動します。
-3. ログイン時に起動したいときは、トレイのアイコンを右クリックして「ログイン時に自動起動」を選びます。
+## 翻訳エンジンとモデル
 
-手で展開した場合、辞書の初期値は「なし」です。\
-同梱の `dictionaries\Beat Saber 日本語.json` を使うには、[辞書](#辞書)の手順で追加します。
+翻訳モデルは必要なものだけダウンロードできます。\
+「モデル管理」で取得状況や使用容量を確認できます。
 
-### 更新する
-
-新しい版があると、メインウィンドウ右上のボタンが色付きの「v<新しい版> に更新」に変わり、トレイのメニューにも同じ項目が出ます。
-
-1. 「v<新しい版> に更新」を押します。
-2. 確認ウィンドウで「更新」を押します。ダウンロード中は「キャンセル」で中止できます。
-3. アプリが自動で終了し、新しい版で起動し直します。
-
-アプリのフォルダーの場所・設定・辞書・キャッシュ・モデル・自動起動はそのまま残ります。\
-更新できなかったときは元の版に戻り、理由が表示されます。
-
-新しい版があるかは、起動時と1日ごとに GitHub のリリースで確認します。「v<版> · 更新」を押すと、その場で確認できます。
-
-v0.1.1 以前を使っている場合や、アプリから更新できない場合は、手動で入れ替えます。
-
-1. [リリースページ](https://github.com/Buri28/TinyHonyakuRouter/releases)から新しい ZIP を取得し、別のフォルダーに展開します。
-2. 古い版をトレイから「終了」し、新しい `TinyHonyakuRouter.exe` を起動します。
-3. 自動起動を使っている場合は、新しい版のトレイから「ログイン時に自動起動」を選び直します。
-
-MyBeatSaberStats・MapMemo から入れた場合は、旧版を終了してから、導入先の `%LOCALAPPDATA%\TinyHonyakuRouter\app` に新しい ZIP を展開して本体を入れ替えます。両アプリの起動ボタンはこのフォルダーの exe を開きます。
-
-## モデル
-
-ZIP に翻訳モデルは同梱していません。
-必要なモデルが無ければ、確認ウィンドウにモデル名・取得元・見込み容量・保存先が表示されます。
-
-「ダウンロード」を押したときだけ取得します。「モデル管理」の未ダウンロードの行からも取得できます。\
-API の依頼だけでは取得しません。
-
-| エンジン | 保存先 |
+| エンジン | 対応言語・準備 |
 | --- | --- |
-| 内蔵 | MTranServer の `en_ja` か `%USERPROFILE%\.config\tinyhonyakurouter\models\bergamot-en-ja`。そろったモデルがあるほうを使い、どちらにも無ければ、MTranServer が入っていれば前者、無ければ後者に取得します |
-| 内蔵（〇〇語→英語） | `%USERPROFILE%\.config\tinyhonyakurouter\models\bergamot-<言語>-en`（スペイン語なら `bergamot-es-en`）。Mozilla のモデルがある 57 言語を、使う言語だけ取得します |
-| ctranslate2 | 追加部品は `%USERPROFILE%\.config\tinyhonyakurouter\addons\opus-mt\1`、モデルは `%USERPROFILE%\.config\tinyhonyakurouter\models\<モデル名>` |
-| MTranServer | MTranServer のモデルフォルダー（既定 `%USERPROFILE%\.config\mtran\models`） |
-| Ollama | Ollama が管理するフォルダー |
+| 内蔵（Bergamot） | 英語→日本語、韓国語・フランス語など 57 言語→英語。日本語への翻訳には英語を経由できます。 |
+| ctranslate2（OPUS-MT） | 英語→日本語、日本語→英語、中国語→日本語。初回に追加部品とモデルを取得します。 |
+| Chrome・Edge | ブラウザーの内蔵翻訳で日本語・英語に翻訳します。対応言語はブラウザーによって異なります。 |
+| LibreTranslate | 「モデル管理」から導入するか、同じ PC で起動しているサーバーに接続します。 |
+| MTranServer | 同じ PC にインストールして起動します。 |
+| Ollama | 同じ PC で Ollama を起動し、`translategemma:4b` を使用します。 |
 
-ctranslate2 の追加部品とモデルは、承認すると [GitHub のリリース（opus-mt-v1）](https://github.com/Buri28/TinyHonyakuRouter/releases/tag/opus-mt-v1) から取得します。
+### Chrome・Edge
 
-MTranServer と Ollama を使う場合は、それぞれ別に入れて起動しておきます。
+エンジンで Chrome または Edge を選択し、専用の画面で翻訳元と翻訳先を指定して「取得」を押します。\
+準備が完了したら画面を閉じても、翻訳時に専用プロファイルで自動起動します。
 
-## 使い方
+### LibreTranslate
 
-### メインウィンドウ
+1. 「モデル管理」→「LibreTranslate」→「インストール」を押します。
+2. 停止中に、必要な翻訳方向の「ダウンロード」を押します。英語→日本語と日本語→英語は個別に取得します。
+3. 「取得済み」と表示されたら「起動」を押し、管理画面を閉じます。
 
-エンジン・モデル・翻訳方向を選び、原文を入れて「翻訳」を押します。\
-結果は「訳文・エラー」に表示されます。選んだ内容は次回の起動時にも引き継がれます。
+![英語から日本語へのモデルを取得した LibreTranslate の管理画面](docs/libretranslate.png)
 
-ほかのアプリからエンジンを指定せずに依頼された場合も、ここで選んだエンジンを使います。モデルは翻訳元の言語に合わせて選びます。\
-「停止」「起動」で翻訳 API の待ち受けを切り替えます。
+「インストール」を押すと、LibreTranslate と専用の Python 実行環境を自動でダウンロードします。\
+英語→日本語のモデルを含めたディスク使用量は約 544 MB です。
 
-### トレイとホットキー
+既存のサーバーに接続する場合は、サーバーを起動して「エンジン一覧を更新」を押します。\
+既定の接続先は `http://127.0.0.1:5000` です。
 
-ウィンドウの × を押すとトレイにしまいます。トレイアイコンを右クリックすると、次の操作ができます。
+## 辞書
 
-- 「v<新しい版> に更新」（新しい版があるときのみ）
-- 「画面を表示」
-- 「クリップボードを翻訳」
-- 「ログイン時に自動起動」
-- 「自動起動を解除」（登録しているときのみ）
-- 「アンインストール」
-- 「終了」
+「辞書」で使用する辞書を選択します。「新規作成」「編集」で用語を登録できます。
 
-「アンインストール」を選ぶと確認が表示されます。既定ではダウンロード済みモデルを保持します。
-確認画面のチェックボックスを選ぶと、TinyHonyakuRouter 専用の `models` フォルダーにあるモデルと OPUS-MT ランタイムを削除します。旧版で取得したモデルも対象です。
-設定・辞書と、MTranServer・Ollama などの共有モデルや別途指定した保存先は保持します。
+ZIP から手動で導入した場合、辞書の初期設定は「なし」です。\
+同梱の辞書は次の手順で追加できます。
 
-ほかのアプリで文字を選んで **Ctrl+Alt+T** を押すと、カーソルのそばに訳文が出ます。日本語は英語に、それ以外は日本語に訳します。
+1. 「辞書フォルダー」を押します。
+2. 開いたフォルダーに、ZIP 内の `dictionaries\Beat Saber 日本語.json` をコピーします。
+3. 「辞書を更新」を押し、「辞書」で「Beat Saber 日本語.json」を選択します。
 
-メインウィンドウで選んだエンジンを使います。選んだエンジンにその翻訳方向のモデルが無ければ、ほかの使えるエンジンに切り替えます。
+アプリの更新時には、同梱辞書に追加された用語が取り込まれます。\
+自分で登録した訳を更新時に保持するには、「編集」で「保護」にチェックを付けます。
 
-### 辞書
+## キャッシュと設定
 
-メインウィンドウの「辞書」で、訳文の言葉を置き換える辞書を選べます。「新規作成」「編集」で辞書を作成・変更できます。
+翻訳結果はエンジン・モデル・翻訳方向ごとに保存され、同じ文章を再度翻訳するときに使用されます。\
+「キャッシュ」の「一覧」で原文や訳文を検索し、個別に削除できます。「消去」で全件を削除できます。
 
-同梱の辞書など、既存のファイルを使う場合は次の手順で追加します。
+「設定」では表示言語、ホットキー、画面の明るさ、アクセント色を変更できます。
 
-1. 「辞書フォルダー」を押して `%USERPROFILE%\.config\tinyhonyakurouter\dictionaries` を開きます。
-2. 辞書ファイルをフォルダーに置き、「辞書を更新」を押します。
-3. メインウィンドウの「辞書」で追加したファイルを選びます。
+![表示言語、ホットキー、画面の色の設定](docs/settings-appearance.png)
 
-辞書フォルダーに「Beat Saber 日本語.json」がある場合、新しい版を起動すると、同梱の辞書で増えた語が末尾に追加されます。自分で消した語は戻りません。
+設定・辞書・キャッシュの保存先は `%USERPROFILE%\.config\tinyhonyakurouter` です。
 
-既存の訳は、配布側が誤訳を修正した項目に限り、同梱の訳に一度置き換わります。自分の訳を残したい項目は「編集」の「保護」にチェックを付けます。
+## 更新とアンインストール
 
-### キャッシュと設定
+新しいバージョンがある場合は、メインウィンドウ右上またはタスクトレイから更新できます。\
+v0.1.1 以前から更新する場合は、アプリを終了し、新しい ZIP を展開して本体を入れ替えます。\
+MyBeatSaberStats・MapMemo からの導入先は `%LOCALAPPDATA%\TinyHonyakuRouter\app` です。
 
-同じ依頼の訳はキャッシュに保存し、次回からはエンジンを呼ばずに返します。
-「キャッシュ」欄で有効・無効と容量上限を設定でき、「消去」で保存済みの訳をすべて消せます。
+タスクトレイの「アンインストール」では、専用モデルと実行環境も削除するか選択できます。\
+設定・辞書・共有モデルは保持されます。
 
-「⚙ 設定」では表示言語（自動・日本語・English）と、ホットキー翻訳の有効・無効やキーの割り当てを変更できます。表示言語が「自動」の場合は OS の設定に従います。
+## 他のアプリから翻訳する（API）
 
-設定・辞書・キャッシュは `%USERPROFILE%\.config\tinyhonyakurouter` にあります。アプリのフォルダーを入れ替えても残ります。
+同じ PC から `http://127.0.0.1:8766` に接続できます。
 
-## 翻訳 API
-
-待ち受けは `http://127.0.0.1:8766` です（メインウィンドウにはポート番号を省いて表示します）。同じ PC からアクセスできます。
-
-- `GET /health` は動作確認用です。`{"ok": true, "service": "tinyhonyakurouter"}` を返します。
-- `GET /engines` は各エンジンのモデル・翻訳方向・利用可否（`available`）・利用できない理由（`error`）を返します。\
-  `default` はメインウィンドウで選んでいるエンジンとモデルです。未選択なら `null` です。実際の翻訳では、翻訳元の言語に合うモデルを使います。
-- `POST /translate` は翻訳を実行します。
-
-`POST /translate` の必須項目は次の3つです。
-
-| 項目 | 指定する値 |
+| リクエスト | 内容 |
 | --- | --- |
-| `source` | `en`、`ja`、`zh`、`auto`、または `es`・`fr`・`de`・`ru`・`ko` など Mozilla のモデルがある言語のコード |
-| `target` | `en` または `ja` |
-| `text` | 原文 |
+| `GET /health` | 起動状態の確認 |
+| `GET /engines` | エンジン・モデル・対応言語の確認 |
+| `POST /translate` | 翻訳の実行 |
 
-`engine` と `model` は両方を指定するか、両方を省きます。省くとメインウィンドウで選んでいるエンジンを使います。
-
-### PowerShell から翻訳する
+### PowerShell で日本語に翻訳する例
 
 ```powershell
-$body = @{
-    source = 'auto'
-    target = 'ja'
-    text = 'The sky is blue.'
-} | ConvertTo-Json
-
-Invoke-RestMethod 'http://127.0.0.1:8766/translate' `
-    -Method Post `
-    -ContentType 'application/json; charset=utf-8' `
-    -Body ([Text.Encoding]::UTF8.GetBytes($body))
+$body = @{ source = 'auto'; target = 'ja'; text = 'The sky is blue.' } | ConvertTo-Json
+Invoke-RestMethod 'http://127.0.0.1:8766/translate' -Method Post `
+    -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
 ```
 
-内蔵翻訳のモデルが入っていれば、次のように返ります。
+`source` は翻訳元の言語コードまたは `auto`（自動判定）、`target` は `ja`（日本語）または `en`（英語）です。\
+訳文は応答の `translation` に入ります。
 
-```json
-{
-  "translation": "空は青い。",
-  "engine": "builtin",
-  "model": "bergamot-en-ja",
-  "source": "en",
-  "cached": false
-}
-```
-
-`source` は実際に使った翻訳元の言語です。`auto` を指定した場合は判定した言語を返します。\
-`cached` はキャッシュから返した場合に `true` になります。
-
-英語・日本語・中国語以外の文は、翻訳元の言語からまず英語に訳します。
-日本語に訳す場合は、続けて英語から日本語に翻訳します。`pivot` に最初の翻訳のエンジンとモデルが入り、`engine` と `model` には英語から日本語への翻訳に使ったものが入ります。
-
-`source` に `auto` を指定し、翻訳先と同じ言語だと判定した場合は、原文をそのまま返します。このとき `engine` と `model` は `null` です。
-
-### エラー
-
-失敗すると、`error` に理由が入ります。
-
-| 状態コード | 理由 |
-| --- | --- |
-| 400 | 依頼の形式や指定に誤りがある |
-| 409 | 使えるエンジンやモデルが無い（翻訳元から英語に訳すモデルが未取得の場合を含む） |
-| 422 | 選んだエンジン・翻訳方向・辞書では訳せない、または対応モデルが無い言語 |
-| 502 | エンジンや辞書の処理に失敗した |
-| 503 | 内蔵翻訳または ctranslate2 が別の依頼を処理中 |
+`engine` と `model` を省略すると、メインウィンドウの選択を優先します。\
+Chrome・Edge・LibreTranslate を指定する場合は、`engine` に `chrome`・`edge`・`libretranslate` のいずれか、`model` に `default` を指定します。
 
 ## ライセンス
 
-[LICENSE](LICENSE) と、同梱しているほかのソフトウェアのライセンス・取得するモデルの使用条件をまとめた [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を見てください。
+TinyHonyakuRouter 本体は [MIT ライセンス](LICENSE) です。\
+ライブラリや翻訳モデルの出典と利用条件は [第三者ライセンス情報](THIRD_PARTY_NOTICES.md) を参照してください。
