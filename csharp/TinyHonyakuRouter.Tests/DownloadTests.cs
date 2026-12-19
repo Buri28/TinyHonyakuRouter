@@ -1037,7 +1037,7 @@ namespace TinyHonyakuRouter.Tests
                 var button = dialog.OpenFolder;
                 Check.Equal("フォルダを開く", button.Text, "text");
                 Check.True(!button.Enabled, "no row selected");
-                Check.Equal("一覧でモデルを選んでください", dialog.OpenFolderTip, "tip");
+                Check.Equal("一覧でモデルを選択してください", dialog.OpenFolderTip, "tip");
                 foreach (var (index, expected) in new[] { (0, builtin), (1, enJa), (3, ollamaDir) })
                 {
                     dialog.SelectRow(index);

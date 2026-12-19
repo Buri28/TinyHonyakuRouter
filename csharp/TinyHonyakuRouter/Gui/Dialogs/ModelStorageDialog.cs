@@ -5,6 +5,7 @@ using System.Drawing;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using TinyHonyakuRouter.Core;
 using TinyHonyakuRouter.Gui.Common;
@@ -63,6 +64,10 @@ namespace TinyHonyakuRouter.Gui.Dialogs
     sealed class ModelStorageDialog : DialogBase
     {
         public readonly DataGridView Table;
+        public readonly DataGridView BrowserTable;
+        public readonly Label BrowserTotal;
+        public readonly Button ReloadBrowser;
+        bool readingBrowser, reloadPending;
         public readonly Label Status;
         public readonly Button RefreshList, OpenFolder, Remove, CloseButton;
         public List<StorageRow> Rows = new List<StorageRow>();
@@ -76,7 +81,7 @@ namespace TinyHonyakuRouter.Gui.Dialogs
         public static Func<List<StorageRow>> LoadCatalog = ModelStorage.Catalog;
         public static Func<string, bool> RevealFolder = MainWindow.OpenFolder;
 
-        public ModelStorageDialog(DownloadController downloads)
+        public ModelStorageDialog(DownloadController downloads, Func<BrowserTranslation, string> openManager = null)
         {
             this.downloads = downloads;
             Text = I18n.Tr("models.title");
@@ -106,14 +111,88 @@ namespace TinyHonyakuRouter.Gui.Dialogs
             OpenFolder = Ui.Button(I18n.Tr("models.open_folder"), (s, e) => RevealSelected());
             Remove = Ui.Button(I18n.Tr("models.delete"), (s, e) => ConfirmDelete());
             CloseButton = Ui.Button(I18n.Tr("models.close"), (s, e) => Close());
-            Ui.Add(column, Ui.Row(RefreshList, OpenFolder, null, Remove, CloseButton));
+            var libre = Ui.Button("LibreTranslate", (s, e) =>
+            {
+                using (var dialog = new LibreDialog()) dialog.ShowDialog(this);
+                DeleteAttempted = true; // refresh /engines after model and auto-start changes
+            });
+            Ui.Add(column, Ui.Row(RefreshList, OpenFolder, libre, null, Remove));
+            BrowserTotal = Ui.Label();
+            ReloadBrowser = Ui.Button(I18n.Tr("browser.reload"), (s, e) => RefreshBrowser());
+            Ui.Add(column, Ui.Row(Ui.Label(I18n.Tr("browser.title")), null, BrowserTotal, ReloadBrowser));
+            BrowserTable = new DataGridView
+            {
+                AllowUserToAddRows = false, AllowUserToDeleteRows = false, AllowUserToResizeRows = false, ReadOnly = true,
+                RowHeadersVisible = false, SelectionMode = DataGridViewSelectionMode.FullRowSelect, MultiSelect = false,
+                BorderStyle = BorderStyle.FixedSingle, StandardTab = true, Height = Ui.S(102),
+                ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize,
+            };
+            foreach (var key in new[] { "browser.name", "models.col.model", "browser.languages", "browser.size" })
+                BrowserTable.Columns.Add(new DataGridViewTextBoxColumn
+                {
+                    HeaderText = I18n.Tr(key), SortMode = DataGridViewColumnSortMode.NotSortable, Width = Ui.S(100)
+                });
+            BrowserTable.Columns[2].AutoSizeMode = DataGridViewAutoSizeColumnMode.Fill;
+            BrowserTable.Columns[2].DefaultCellStyle.WrapMode = DataGridViewTriState.True;
+            BrowserTable.Columns[3].DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleRight;
+            Ui.Add(column, BrowserTable);
+            Button Manager(BrowserTranslation browser) => Ui.Button(I18n.Tr("browser.manage", ("browser", browser.Name)),
+                (s, e) => Status.Text = openManager(browser));
+            Ui.Add(column, openManager == null ? Ui.Row(null, CloseButton)
+                : Ui.Row(Manager(BrowserTranslation.Chrome), Manager(BrowserTranslation.Edge), null, CloseButton));
+            Shown += (s, e) => RefreshBrowser();
+            Activated += (s, e) => { if (Visible && browserShown) RefreshBrowser(); };
             AcceptButton = CloseButton;
             CancelButton = CloseButton;
-            FitTo(column, size: new Size(780, 330));
+            FitTo(column, size: new Size(820, 535));
+            MinimumSize = SizeFromClientSize(Ui.S(720, 420));
             if (downloads != null) downloads.StateChanged += DownloadState;
             FormClosed += (s, e) => { if (downloads != null) downloads.StateChanged -= DownloadState; };
             FormClosing += (s, e) => { if (Busy) e.Cancel = true; };
             Load_();
+        }
+
+        bool browserShown;
+
+        async void RefreshBrowser()
+        {
+            browserShown = true;
+            if (readingBrowser) { reloadPending = true; return; }
+            readingBrowser = true;
+            ReloadBrowser.Enabled = false;
+            BrowserTotal.Text = I18n.Tr("models.loading");
+            try
+            {
+                do
+                {
+                    reloadPending = false;
+                    var rows = await Task.Run(BrowserModel.Scan);
+                    if (IsDisposed || !Visible) return;
+                    BrowserTable.Rows.Clear();
+                    string SizeText(long bytes) => (bytes / 1048576d).ToString("F1", System.Globalization.CultureInfo.InvariantCulture) + " MiB";
+                    foreach (var row in rows)
+                    {
+                        var languages = row.StatusKey != null ? I18n.Tr(row.StatusKey)
+                            : row.Languages.Length == 0 ? I18n.Tr("browser.unknown")
+                            : string.Join(I18n.Current == "ja" ? "・" : ", ", row.Languages.Select(Language.Name));
+                        BrowserTable.Rows.Add(row.Browser, row.Model, languages, row.Model == null ? null : SizeText(row.Bytes));
+                    }
+                    BrowserTable.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
+                    BrowserTable.ClearSelection();
+                    BrowserTotal.Text = I18n.Tr(rows.Any(r => r.StatusKey == "browser.read_failed") ? "browser.partial" : "browser.total",
+                        ("size", SizeText(rows.Sum(r => r.Bytes))));
+                } while (reloadPending);
+            }
+            catch (Exception ex)
+            {
+                Log.Write(ex.ToString());
+                if (!IsDisposed) BrowserTotal.Text = I18n.Tr("browser.read_failed");
+            }
+            finally
+            {
+                readingBrowser = false;
+                if (!IsDisposed) ReloadBrowser.Enabled = true;
+            }
         }
 
         public StorageRow Selected => Table.CurrentRow != null && Table.CurrentRow.Index < Rows.Count && Table.SelectedRows.Count > 0
@@ -205,7 +284,7 @@ namespace TinyHonyakuRouter.Gui.Dialogs
                 }
                 List<StorageRow> rows;
                 try { rows = LoadCatalog(); }
-                catch (Exception error) { rows = Rows; message = error.Message; }
+                catch (Exception error) { rows = Rows; message = ScreenError.Text(error.Message); }
                 if (delete != null)
                 {
                     var name = delete.Model;
@@ -286,7 +365,9 @@ namespace TinyHonyakuRouter.Gui.Dialogs
                 Table.Rows[previous].Selected = true;
             }
             else Table.CurrentCell = null;
-            Status.Text = message;
+            // 一覧取得中に押したブラウザーの案内は、取得成功時にも残す。
+            if (!string.IsNullOrEmpty(message) || Status.Text == I18n.Tr("models.loading"))
+                Status.Text = message;
             Busy = false;
             Controls_();
         }

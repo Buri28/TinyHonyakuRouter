@@ -1,6 +1,7 @@
 # Third-Party Notices
 
-TinyHonyakuRouter 本体は MIT ライセンス（`LICENSE`）。Windows 版 ZIP（C# 版の exe）に入る第三者のソフトウェアと対応するソースを以下に示します。ライセンス本文は ZIP 内の `licenses/` にあります。ZIP のうち `TinyHonyakuRouter.exe`・`TinyHonyakuRouter.exe.config`・`bergamot/host.html`・`bergamot/host.js`・`dictionaries/` の辞書・文書（`LICENSE`・`THIRD_PARTY_NOTICES.md`・`DESIGN.md`）は TinyHonyakuRouter のもの（MIT）です。
+TinyHonyakuRouter 本体は MIT ライセンス（`LICENSE`）です。Windows 用 ZIP に含まれる第三者のソフトウェアと対応ソースを以下に示します。ライセンス本文は ZIP 内の `licenses/` にあります。\
+アプリ本体、辞書、`bergamot/host.html`・`host.js`・`browser-translation.html`・`browser-translation.js` は TinyHonyakuRouter のファイルです。
 
 ## Windows 版 ZIP に同梱するもの
 
@@ -82,6 +83,19 @@ Bergamot のソース取得時はサブモジュールを含めます（`git sub
 | 内蔵翻訳の〇〇語→英語のモデル（Firefox のもの。`bergamot-es-en` など 57 言語。言語の一覧は `csharp/TinyHonyakuRouter/Resources/bergamot_models.json`） | 利用者が GUI で承認すると、上と同じ Mozilla Remote Settings から言語ごとに取得（既定 %USERPROFILE%\.config\tinyhonyakurouter\models\bergamot-<言語>-en） | MPL-2.0（同じ README。2026-12-10 確認。アーカイブ済みの mozilla/firefox-translations-models の `LICENSE` も MPL-2.0） |
 | MTranServer（5.7.1 で動作確認） | 別途起動して接続 | 未確認 |
 | Ollama・TranslateGemma（translategemma:4b） | 別途導入して接続 | 未確認 |
+| Chrome・Microsoft Edge の内蔵翻訳 | 利用者のブラウザーを専用プロファイルで起動し、ブラウザーの Translator API を使用 | ブラウザー本体と翻訳モデルは各提供元から取得。[Chrome](https://developer.chrome.com/docs/ai/translator-api) · [Microsoft Edge](https://learn.microsoft.com/microsoft-edge/web-ai/translator-api) |
+
+## 専用の LibreTranslate（任意で取得）
+
+Windows x64 の専用環境は利用者の PC で組み立てます。配布 ZIP には含みません。
+
+- [CPython 3.12.10 embeddable x64](https://www.python.org/downloads/release/python-31210/) は PSF License Version 2 ほか。付属の `rt/LICENSE.txt` を参照してください。
+- LibreTranslate 1.11.0、MiniSBD 0.9.5、Argos Translate Files 1.4.4 は AGPL-3.0 です。ライセンスは取得対象の wheel に含まれる `LICENSE` で確認できます。MiniSBD の wheel に含まれる Stanford University のコードには、別途 `minisbd/modules/LICENSE.txt`（Apache-2.0）があります。[LibreTranslate 1.11.0](https://pypi.org/project/libretranslate/1.11.0/#files) · [MiniSBD 0.9.5](https://pypi.org/project/minisbd/0.9.5/#files) · [Argos Translate Files 1.4.4](https://pypi.org/project/argos-translate-files/1.4.4/#files)
+- 翻訳処理には MIT ライセンスの Argos Translate LT 1.12.1 と CTranslate2 を使用します。[Argos Translate LT 1.12.1](https://pypi.org/project/argos-translate-lt/1.12.1/) · [CTranslate2](https://github.com/OpenNMT/CTranslate2)
+- TinyHonyakuRouter の Python 起動スクリプトと取得一覧は、配布 ZIP と同じバージョンのソースの `csharp/TinyHonyakuRouter/Resources/libre.*` にあります。起動スクリプトは、取得した LibreTranslate を別プロセスで起動します。Windows アプリはループバック HTTP で接続します。[TinyHonyakuRouter のリリース](https://github.com/Buri28/TinyHonyakuRouter/releases)
+- 依存ライブラリは PyPI から取得します。固定した配布物の URL、SHA-256、バイト数は専用フォルダーの `libre.lock`、個別のライセンスと通知は `packages` 内の各配布物を参照してください。
+- 翻訳モデルは [Argos の公開一覧](https://github.com/argosopentech/argospm-index) にある argos-net.com の配布物を使用します。文分割モデルは必要に応じて MiniSBD の公式リリースから取得します。モデルごとの出典・条件は各モデルの README などを参照してください。
+- `translate-ru_en-1_9.argosmodel` は専用環境の取得対象から除外しています。このモデルの README に記載されている学習データ QED は、提供元が研究目的に限定しています。[Argos の説明](https://community.libretranslate.com/t/model-licenses-for-argos-translate/2442) · [QCRI の利用条件](https://alt.qcri.org/resources/qedcorpus/)
 
 ## CTranslate2 と OPUS-MT
 

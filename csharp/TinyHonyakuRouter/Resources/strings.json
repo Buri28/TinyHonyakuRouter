@@ -31,6 +31,26 @@
   "ja": "モデル管理",
   "en": "Models"
  },
+ "button.browser_setup": {
+  "ja": "{name} を開く",
+  "en": "Open {name}"
+ },
+ "browser.select_setup": {
+  "ja": "{product} はインストール済みです。\n「{name} を開く」を押し、{name} で翻訳方向を選択してください。\n準備が完了すると翻訳できます。\n翻訳はこの PC 内で行い、クラウド翻訳は使用しません。",
+  "en": "{product} is installed.\nClick Open {name} and choose a language direction in {name}.\nYou can translate after setup.\nTranslation runs on this PC and never uses cloud translation."
+ },
+ "browser.setup_help": {
+  "ja": "{name} で翻訳方向を選択し、未取得の場合は「取得」を押してください。\n接続すると一覧は自動で更新されます。",
+  "en": "Select a direction in {name} and download it if needed.\nThe list refreshes automatically."
+ },
+ "browser.open_failed": {
+  "ja": "{product} を開けませんでした。\n{product} が起動できる状態か確認してください。",
+  "en": "Could not open {product}.\nCheck that {product} can start."
+ },
+ "browser.not_installed": {
+  "ja": "{product} が見つかりません。\n{name} 内蔵翻訳を使用するには {product} をインストールしてください。",
+  "en": "{product} was not found.\nInstall {product} to use {name} built-in translation."
+ },
  "button.settings": {
   "ja": "⚙ 設定",
   "en": "⚙ Settings"
@@ -72,7 +92,7 @@
   "en": "Protect"
  },
  "dictionary.protect_unreadable": {
-  "ja": "設定ファイルを読めないため、保護は変えられません（{error}）。",
+  "ja": "設定ファイルを読み込めないため、保護は変更できません（{error}）。",
   "en": "The protection cannot be changed because the settings file cannot be read ({error})."
  },
  "dictionary.protect_unsaved": {
@@ -148,19 +168,83 @@
   "en": "Cache"
  },
  "cache.enabled": {
-  "ja": "キャッシュを使う",
+  "ja": "キャッシュを使用する",
   "en": "Use cache"
  },
  "cache.limit": {
   "ja": "容量上限",
   "en": "Limit"
  },
+ "cache.list": {
+  "ja": "一覧",
+  "en": "Browse"
+ },
+ "cache.title": {
+  "ja": "翻訳キャッシュ",
+  "en": "Translation cache"
+ },
+ "cache.search": {
+  "ja": "原文・訳文を検索",
+  "en": "Search both texts"
+ },
+ "cache.language": {
+  "ja": "言語",
+  "en": "Language"
+ },
+ "cache.all": {
+  "ja": "すべて",
+  "en": "All"
+ },
+ "cache.used": {
+  "ja": "最終使用日時",
+  "en": "Last used"
+ },
+ "cache.raw": {
+  "ja": "訳文（辞書適用前）",
+  "en": "Translation (before dictionary substitutions)"
+ },
+ "cache.result": {
+  "ja": "訳文",
+  "en": "Translation"
+ },
+ "cache.count": {
+  "ja": "{count} 件",
+  "en": "Entries: {count}"
+ },
+ "cache.prev": {
+  "ja": "前へ",
+  "en": "Previous"
+ },
+ "cache.next": {
+  "ja": "次へ",
+  "en": "Next"
+ },
+ "cache.apply": {
+  "ja": "メイン画面に反映",
+  "en": "Apply to main window"
+ },
+ "cache.confirm": {
+  "ja": "この翻訳をキャッシュから削除しますか？",
+  "en": "Delete this cached translation?"
+ },
+ "cache.failed": {
+  "ja": "キャッシュを操作できませんでした。",
+  "en": "Cache operation failed."
+ },
+ "cache.copied": {
+  "ja": "コピー済み",
+  "en": "Copied"
+ },
+ "cache.retry": {
+  "ja": "再試行",
+  "en": "Retry"
+ },
  "cache.clear": {
   "ja": "消去",
   "en": "Clear"
  },
  "tip.cache_clear": {
-  "ja": "保存した翻訳結果をすべて消します",
+  "ja": "保存した翻訳結果をすべて削除します",
   "en": "Delete all saved translations"
  },
  "cache.usage": {
@@ -176,7 +260,7 @@
   "en": "Used: unavailable"
  },
  "tip.cache_bar": {
-  "ja": "キャッシュの使用量と容量上限の割合です。上限を超えると古いものから消します",
+  "ja": "キャッシュの使用量と容量上限の割合です。上限を超えると古いものから削除します",
   "en": "Cache usage against the limit. Oldest entries are removed when it is exceeded"
  },
  "cache.save_failed": {
@@ -194,6 +278,10 @@
  "label.source": {
   "ja": "原文",
   "en": "Source text"
+ },
+ "button.compare": {
+  "ja": "モデル比較",
+  "en": "Compare models"
  },
  "button.translate": {
   "ja": "翻訳",
@@ -220,11 +308,11 @@
   "en": "Uninstall TinyHonyakuRouter?\nYour settings, dictionaries, and shared models will be kept."
  },
  "uninstall.models": {
-  "ja": "TinyHonyakuRouter 専用のモデルと OPUS-MT ランタイムも削除する",
-  "en": "Also delete local models and the OPUS-MT runtime"
+  "ja": "専用モデルと OPUS-MT・LibreTranslate の実行環境も削除する",
+  "en": "Also delete local models and the OPUS-MT and LibreTranslate runtimes"
  },
  "uninstall.wait_failed": {
-  "ja": "TinyHonyakuRouter の終了を待てませんでした。",
+  "ja": "TinyHonyakuRouter の終了を確認できませんでした。",
   "en": "TinyHonyakuRouter did not exit in time."
  },
  "uninstall.failed": {
@@ -264,7 +352,7 @@
   "en": "Translating…"
  },
  "quick.no_selection": {
-  "ja": "文字が選ばれていません",
+  "ja": "文字が選択されていません",
   "en": "No text is selected"
  },
  "quick.clipboard_empty": {
@@ -272,7 +360,7 @@
   "en": "There is no text on the clipboard"
  },
  "quick.clipboard_busy": {
-  "ja": "ほかのアプリがクリップボードを使用中です。少し待ってからやり直してください。",
+  "ja": "ほかのアプリがクリップボードを使用中です。しばらく待ってから再試行してください。",
   "en": "Another app is using the clipboard. Wait a moment and try again."
  },
  "quick.too_long": {
@@ -308,7 +396,7 @@
   "en": "from cache"
  },
  "hotkey.status_ok": {
-  "ja": "ホットキー:{hotkey} (選んだ文字を翻訳)",
+  "ja": "ホットキー:{hotkey} (選択した文字を翻訳)",
   "en": "Hotkey:{hotkey} (translate selected text)"
  },
  "hotkey.status_off": {
@@ -320,15 +408,15 @@
   "en": "Hotkey:{hotkey} (could not be registered; error {code})"
  },
  "hotkey.status_invalid": {
-  "ja": "ホットキー:{hotkey} (使えないキーです)",
+  "ja": "ホットキー:{hotkey} (使用できないキーです)",
   "en": "Hotkey:{hotkey} (this key cannot be used)"
  },
  "hotkey.help_failed": {
-  "ja": "ホットキー {hotkey} を登録できませんでした（ほかのアプリが使用中の可能性があります。エラー {code}）。「⚙ 設定」で別のキーにしてください。",
+  "ja": "ホットキー {hotkey} を登録できませんでした（ほかのアプリが使用中の可能性があります。エラー {code}）。「⚙ 設定」で別のキーを指定してください。",
   "en": "Could not register the hotkey {hotkey} (another app may be using it; error {code}). Choose another key in \"⚙ Settings\"."
  },
  "hotkey.help_invalid": {
-  "ja": "ホットキー {hotkey} は使えません。「⚙ 設定」で別のキーにしてください。",
+  "ja": "ホットキー {hotkey} は使用できません。「⚙ 設定」で別のキーを指定してください。",
   "en": "The hotkey {hotkey} cannot be used. Choose another key in \"⚙ Settings\"."
  },
  "hotkey.notify_title": {
@@ -336,7 +424,7 @@
   "en": "Could not register the hotkey"
  },
  "start.port_in_use": {
-  "ja": "ポート {port} は別のプロセスが使用中か、Windows が使用を禁止しています。使用中のプロセスは停止しません。そのプロセスを終えてから「起動」を押してください。\n",
+  "ja": "ポート {port} は別のプロセスが使用中か、Windows が使用を禁止しています。使用中のプロセスは停止しません。そのプロセスを終了してから「起動」を押してください。\n",
   "en": "Port {port} is in use by another process or blocked by Windows. The other process is not stopped. Close it, then press \"Start\".\n"
  },
  "stop.discarded": {
@@ -364,7 +452,7 @@
   "en": "Automatic (follow OS)"
  },
  "settings.auto_hint": {
-  "ja": "自動では OS の表示言語（{locale}）に合わせて{language}で表示します。翻訳する言語は変わりません。",
+  "ja": "自動では OS の表示言語（{locale}）に合わせて{language}で表示します。翻訳する言語は変更されません。",
   "en": "Automatic uses the OS display language ({locale}): {language}. The languages you translate are not changed."
  },
  "settings.hotkey_group": {
@@ -372,7 +460,7 @@
   "en": "Hotkey translation"
  },
  "settings.hotkey_enabled": {
-  "ja": "ホットキーで選んだ文字を翻訳する",
+  "ja": "ホットキーで選択した文字を翻訳する",
   "en": "Translate selected text with a hotkey"
  },
  "settings.hotkey_key": {
@@ -380,7 +468,7 @@
   "en": "Key"
  },
  "settings.hotkey_hint": {
-  "ja": "ほかのアプリで文字を選んでキーを押すと、文字をコピーして翻訳します。Ctrl・Alt・Win のどれかを含めてください。",
+  "ja": "ほかのアプリで文字を選択してキーを押すと、文字をコピーして翻訳します。Ctrl・Alt・Win のいずれかを含めてください。",
   "en": "Select text in another app and press the key: the text is copied and translated. Include Ctrl, Alt or Win."
  },
  "settings.hotkey_reset": {
@@ -388,7 +476,7 @@
   "en": "Default"
  },
  "settings.hotkey_invalid": {
-  "ja": "このキーは使えません。Ctrl・Alt・Win のどれかと、英数字・F1〜F24 などを組み合わせてください。",
+  "ja": "このキーは使用できません。Ctrl・Alt・Win のいずれかと、英数字・F1〜F24 などを組み合わせてください。",
   "en": "This key cannot be used. Combine Ctrl, Alt or Win with a letter, digit, F1-F24 or similar."
  },
  "settings.hotkey_save_failed": {
@@ -407,9 +495,137 @@
   "ja": "表示言語を保存できませんでした: {error}",
   "en": "Could not save the display language: {error}"
  },
+ "settings.appearance_group": {
+  "ja": "画面の色",
+  "en": "Appearance"
+ },
+ "settings.theme_mode": {
+  "ja": "明るさ",
+  "en": "Brightness"
+ },
+ "settings.theme_system": {
+  "ja": "Windows の設定に従う",
+  "en": "Follow Windows"
+ },
+ "settings.theme_dark": {
+  "ja": "ダーク",
+  "en": "Dark"
+ },
+ "settings.theme_light": {
+  "ja": "ライト",
+  "en": "Light"
+ },
+ "settings.accent": {
+  "ja": "アクセント色",
+  "en": "Accent color"
+ },
+ "settings.accent_cyan": {
+  "ja": "シアン",
+  "en": "Cyan"
+ },
+ "settings.accent_green": {
+  "ja": "緑",
+  "en": "Green"
+ },
+ "settings.accent_blue": {
+  "ja": "青",
+  "en": "Blue"
+ },
+ "settings.accent_purple": {
+  "ja": "紫",
+  "en": "Purple"
+ },
+ "settings.accent_magenta": {
+  "ja": "マゼンタ",
+  "en": "Magenta"
+ },
+ "settings.accent_orange": {
+  "ja": "橙",
+  "en": "Orange"
+ },
+ "settings.accent_red": {
+  "ja": "赤",
+  "en": "Red"
+ },
+ "settings.accent_gray": {
+  "ja": "灰",
+  "en": "Gray"
+ },
+ "settings.accent_custom": {
+  "ja": "選択した色 ({color})",
+  "en": "Custom color ({color})"
+ },
+ "settings.accent_more": {
+  "ja": "その他の色…",
+  "en": "More colors…"
+ },
+ "settings.appearance_hint": {
+  "ja": "選択するとすぐに、開いているウィンドウの色が変更されます。\n「キャンセル」で元の色に戻ります。",
+  "en": "Open windows change color as soon as you choose.\nCancel restores the previous colors."
+ },
+ "settings.theme_save_failed": {
+  "ja": "画面の色を保存できませんでした: {error}",
+  "en": "Could not save the appearance: {error}"
+ },
  "models.title": {
   "ja": "モデル管理",
   "en": "Models"
+ },
+ "browser.title": {
+  "ja": "ブラウザ翻訳モデル",
+  "en": "Browser translation models"
+ },
+ "browser.name": {
+  "ja": "ブラウザ",
+  "en": "Browser"
+ },
+ "browser.languages": {
+  "ja": "対応言語",
+  "en": "Languages"
+ },
+ "browser.size": {
+  "ja": "使用容量",
+  "en": "Size"
+ },
+ "browser.reload": {
+  "ja": "再読み込み",
+  "en": "Reload"
+ },
+ "browser.total": {
+  "ja": "合計 {size}",
+  "en": "Total {size}"
+ },
+ "browser.partial": {
+  "ja": "確認済み {size}",
+  "en": "Measured {size}"
+ },
+ "browser.missing": {
+  "ja": "保存先がありません",
+  "en": "Storage folder not found"
+ },
+ "browser.empty": {
+  "ja": "未導入",
+  "en": "No models installed"
+ },
+ "browser.read_failed": {
+  "ja": "保存先を読み取れません",
+  "en": "Unable to read model storage"
+ },
+ "browser.unknown": {
+  "ja": "対応言語不明",
+  "en": "Unknown languages"
+ },
+ "browser.manage": {
+  "ja": "{browser} のモデル管理を開く",
+  "en": "Manage {browser} models"
+ },
+ "lang.yue": {
+  "ja": "広東語",
+  "en": "Cantonese"
+ },
+ "lang.lzh": {
+  "ja": "文語中国語",
+  "en": "Literary Chinese"
  },
  "models.col.engine": {
   "ja": "エンジン",
@@ -428,7 +644,7 @@
   "en": "Delete"
  },
  "models.hint": {
-  "ja": "共有データを含むため、削除で空く容量は表示値と異なる場合があります。",
+  "ja": "共有データを含むため、削除で解放される容量は表示値と異なる場合があります。",
   "en": "Shared data is included, so the space freed by deleting may differ from the size shown."
  },
  "models.refresh": {
@@ -440,7 +656,7 @@
   "en": "Open folder"
  },
  "models.folder_no_row": {
-  "ja": "一覧でモデルを選んでください",
+  "ja": "一覧でモデルを選択してください",
   "en": "Select a model in the list"
  },
  "models.folder_not_downloaded": {
@@ -472,7 +688,7 @@
   "en": "Delete {engine} / {model}?"
  },
  "models.confirm_info": {
-  "ja": "削除が終わるまで、他のアプリでこのモデルを使ったり変更したりしないでください。",
+  "ja": "削除が完了するまで、他のアプリでこのモデルを使用・変更しないでください。",
   "en": "Until the deletion finishes, do not use or change this model in other apps."
  },
  "models.confirm_delete": {
@@ -528,7 +744,7 @@
   "en": "Not running"
  },
  "models.tip.mtran_missing": {
-  "ja": "MTranServer が見つかりません。MTranServer を入れて起動し、「更新」を押すとダウンロードできます。",
+  "ja": "MTranServer が見つかりません。MTranServer をインストールして起動し、「更新」を押すとダウンロードできます。",
   "en": "MTranServer was not found. Install and start MTranServer, then press Refresh to download."
  },
  "models.tip.mtran_stopped": {
@@ -536,7 +752,7 @@
   "en": "MTranServer is not running. Start it, then press Refresh to download."
  },
  "models.tip.ollama_missing": {
-  "ja": "Ollama が見つかりません。Ollama を入れて起動し、「更新」を押すとダウンロードできます。",
+  "ja": "Ollama が見つかりません。Ollama をインストールして起動し、「更新」を押すとダウンロードできます。",
   "en": "Ollama was not found. Install and start Ollama, then press Refresh to download."
  },
  "models.tip.ollama_stopped": {
@@ -588,7 +804,7 @@
   "en": "The model has already been deleted"
  },
  "models.err.changed": {
-  "ja": "モデルが変更されました。一覧を確認してからやり直してください",
+  "ja": "モデルが変更されました。一覧を確認してから再試行してください",
   "en": "The model has changed. Check the list and try again"
  },
  "models.err.ps_unknown": {
@@ -612,11 +828,11 @@
   "en": "Checking…"
  },
  "update.tip": {
-  "ja": "新しい版があるか確認します",
+  "ja": "新しいバージョンがあるか確認します",
   "en": "Check for a new version"
  },
  "update.tip_new": {
-  "ja": "新しい版があります",
+  "ja": "新しいバージョンがあります",
   "en": "A new version is available"
  },
  "update.tray_tip": {
@@ -628,15 +844,15 @@
   "en": "Update"
  },
  "update.latest": {
-  "ja": "v{version} は最新版です。",
+  "ja": "v{version} は最新バージョンです。",
   "en": "v{version} is the latest version."
  },
  "update.check_failed": {
-  "ja": "新しい版を確認できませんでした。\n{error}",
+  "ja": "新しいバージョンを確認できませんでした。\n{error}",
   "en": "Could not check for a new version.\n{error}"
  },
  "update.confirm": {
-  "ja": "v{version} に更新しますか？（使用中: v{current}）\nダウンロードは {size} です。\n更新の後、自動で起動し直します。\n設定・辞書・モデルはそのまま残ります。",
+  "ja": "v{version} に更新しますか？（使用中: v{current}）\nダウンロードは {size} です。\n更新の後、自動で再起動します。\n設定・辞書・モデルはそのまま残ります。",
   "en": "Update to v{version}? (Current: v{current})\nThe download is {size}.\nThe app restarts after the update.\nYour settings, dictionaries, and models are kept."
  },
  "update.start": {
@@ -644,7 +860,7 @@
   "en": "Update"
  },
  "update.notes": {
-  "ja": "変更点を見る",
+  "ja": "変更点を表示",
   "en": "View changes"
  },
  "update.progress": {
@@ -652,11 +868,11 @@
   "en": "Downloading v{version}…"
  },
  "update.waiting": {
-  "ja": "ほかのウィンドウを閉じると、更新を続けます。",
+  "ja": "ほかのウィンドウを閉じると、更新を続行します。",
   "en": "Close the other windows to continue the update."
  },
  "update.restarting": {
-  "ja": "更新しています。まもなく起動し直します…",
+  "ja": "更新しています。まもなく再起動します…",
   "en": "Updating. The app will restart shortly…"
  },
  "update.done": {
@@ -668,15 +884,15 @@
   "en": "Could not update.\n{error}"
  },
  "update.failed_restored": {
-  "ja": "更新できませんでした。元の版のまま使えます。\n{error}",
+  "ja": "更新できませんでした。元のバージョンのまま使用できます。\n{error}",
   "en": "Could not update. You can keep using the current version.\n{error}"
  },
  "update.failed_broken": {
-  "ja": "更新できず、元の版にも戻せませんでした。\nリリースページから ZIP を取得し、別のフォルダーに展開して起動してください。\n{error}",
+  "ja": "更新できず、元のバージョンにも戻せませんでした。\nリリースページから ZIP を取得し、別のフォルダーに展開して起動してください。\n{error}",
   "en": "Could not update or restore the previous version.\nDownload the ZIP from the release page, extract it to another folder, and start the app from there.\n{error}"
  },
  "update.manual": {
-  "ja": "自動では更新できません。\n{reason}\n\n手動で更新するには、リリースページから Windows-TinyHonyakuRouter-{version}.zip を取得し、別のフォルダーに展開します。\nこのアプリを終了し、新しい TinyHonyakuRouter.exe を起動してください。\n自動起動を使っている場合は、新しい版のトレイから「ログイン時に自動起動」を選び直します。",
+  "ja": "自動では更新できません。\n{reason}\n\n手動で更新するには、リリースページから Windows-TinyHonyakuRouter-{version}.zip を取得し、別のフォルダーに展開します。\nこのアプリを終了し、新しい TinyHonyakuRouter.exe を起動してください。\n自動起動を使用している場合は、新しいバージョンのトレイから「ログイン時に自動起動」を再度選択してください。",
   "en": "This app cannot update itself.\n{reason}\n\nTo update manually, download Windows-TinyHonyakuRouter-{version}.zip from the release page and extract it to another folder.\nQuit this app, then start the new TinyHonyakuRouter.exe.\nIf you use automatic startup, select “Start at sign-in” again in the new version’s tray menu."
  },
  "update.open_page": {
@@ -688,7 +904,7 @@
   "en": "No hash is published to verify the download."
  },
  "update.err.hash": {
-  "ja": "ダウンロードしたファイルが壊れています。\n時間をおいて、もう一度更新してください。",
+  "ja": "ダウンロードしたファイルが壊れています。\n時間をおいて、再度更新してください。",
   "en": "The downloaded file is damaged.\nWait a while, then update again."
  },
  "update.err.not_packaged": {
@@ -704,7 +920,7 @@
   "en": "The downloaded ZIP is not valid: {detail}"
  },
  "update.err.model_download": {
-  "ja": "モデルのダウンロードが終わってから更新してください。",
+  "ja": "モデルのダウンロードが完了してから更新してください。",
   "en": "Update after the model download has finished."
  },
  "update.err.helper": {
@@ -712,19 +928,19 @@
   "en": "Could not start the update."
  },
  "update.err.not_closed": {
-  "ja": "Tiny Honyaku Router が終了しませんでした。\nトレイから終了してから、もう一度更新してください。",
+  "ja": "Tiny Honyaku Router が終了しませんでした。\nトレイから終了してから、再度更新してください。",
   "en": "Tiny Honyaku Router did not quit.\nQuit it from the tray, start it again, then update."
  },
  "update.err.in_use": {
-  "ja": "ファイルが使用中です: {name}\nほかに開いている Tiny Honyaku Router があれば終了してから、もう一度更新してください。",
+  "ja": "ファイルが使用中です: {name}\nほかに開いている Tiny Honyaku Router があれば終了してから、再度更新してください。",
   "en": "A file is in use: {name}\nQuit any other running Tiny Honyaku Router, then update again."
  },
  "update.err.write": {
-  "ja": "ファイルを書き換えられません: {name}",
+  "ja": "ファイルを上書きできません: {name}",
   "en": "Cannot replace the file: {name}"
  },
  "update.err.start": {
-  "ja": "新しい版を起動できませんでした。",
+  "ja": "新しいバージョンを起動できませんでした。",
   "en": "The new version did not start."
  },
  "download.title": {
@@ -732,7 +948,7 @@
   "en": "Download a model"
  },
  "download.intro": {
-  "ja": "翻訳に使えるモデルがありません。次のモデルをダウンロードしますか？",
+  "ja": "翻訳に使用できるモデルがありません。次のモデルをダウンロードしますか？",
   "en": "No model is available for this translation. Download the following model?"
  },
  "download.intro_storage": {
@@ -752,7 +968,7 @@
   "en": "Reason: {error}"
  },
  "download.choose": {
-  "ja": "ダウンロードするモデルを1つ選んでください。",
+  "ja": "ダウンロードするモデルを1つ選択してください。",
   "en": "Choose one model to download."
  },
  "download.engine": {
@@ -788,7 +1004,7 @@
   "en": "Cancel"
  },
  "download.busy_note": {
-  "ja": "ほかのダウンロードが進行中です。終わってから再試行してください。",
+  "ja": "ほかのダウンロードが進行中です。完了してから再試行してください。",
   "en": "Another download is in progress. Retry after it has finished."
  },
  "download.source_builtin": {
@@ -800,11 +1016,11 @@
   "en": "{url} (downloaded by Ollama)"
  },
  "download.source_mtran": {
-  "ja": "MTranServer（{url}）が取得します。取得先は MTranServer が決めます。",
+  "ja": "MTranServer（{url}）が取得します。取得先は MTranServer が決定します。",
   "en": "MTranServer ({url}) downloads it. MTranServer decides where from."
  },
  "download.size_builtin": {
-  "ja": "展開後 {size}（圧縮して配られるため、通信量はこれより小さい）",
+  "ja": "展開後 {size}（圧縮して配布されるため、通信量はこれより少なくなります）",
   "en": "{size} after expansion (sent compressed, so the transfer is smaller)"
  },
  "download.size_ollama": {
@@ -832,11 +1048,11 @@
   "en": "{done} / {total} ({percent}%)"
  },
  "download.progress_received": {
-  "ja": "受け取った量: {done}",
+  "ja": "受信済み: {done}",
   "en": "Received: {done}"
  },
  "download.progress_waiting": {
-  "ja": "開始を待っています…",
+  "ja": "開始を待機しています…",
   "en": "Waiting to start…"
  },
  "download.stop": {
@@ -856,7 +1072,7 @@
   "en": "Stopped."
  },
  "download.stopped_mtran": {
-  "ja": "待つのを中止しました。MTranServer 側の取得は続く場合があります。",
+  "ja": "中止しました。MTranServer 側では取得が継続する場合があります。",
   "en": "Stopped waiting. MTranServer may continue the download."
  },
  "download.failed": {
@@ -864,12 +1080,32 @@
   "en": "The download failed: {error}"
  },
  "download.done": {
-  "ja": "{model} のダウンロードが終わりました。",
+  "ja": "{model} のダウンロードが完了しました。",
   "en": "{model} has been downloaded."
  },
  "download.retrying": {
-  "ja": "もう一度翻訳しています…",
+  "ja": "再翻訳しています…",
   "en": "Translating again…"
+ },
+ "engine.none": {
+  "ja": "使用できる翻訳エンジンがありません。\n「モデル管理」からモデルをダウンロードしてください。",
+  "en": "No translation engine is available.\nDownload a model from Models."
+ },
+ "engine.err.mtran_unreachable": {
+  "ja": "MTranServer に接続できません。\nMTranServer を起動してください。",
+  "en": "Cannot connect to MTranServer.\nStart MTranServer."
+ },
+ "engine.err.mtran_url": {
+  "ja": "MTranServer の接続先の設定が正しくありません。\nhttp://127.0.0.1:8989 のように、この PC のアドレスを指定してください。",
+  "en": "The MTranServer address setting is not valid.\nUse an address on this PC, such as http://127.0.0.1:8989."
+ },
+ "engine.err.libre_url": {
+  "ja": "LibreTranslate の接続先の設定が正しくありません。\nhttp://127.0.0.1:5000 のように、この PC のアドレスを指定してください。",
+  "en": "The LibreTranslate address setting is not valid.\nUse an address on this PC, such as http://127.0.0.1:5000."
+ },
+ "engine.err.ollama_port": {
+  "ja": "Ollama のポート番号の設定が正しくありません。\n0～65535 の数字を指定してください。",
+  "en": "The Ollama port setting is not valid.\nUse a number from 0 to 65535."
  },
  "download.err.busy": {
   "ja": "ほかのダウンロードが進行中です",
@@ -880,16 +1116,16 @@
   "en": "This model cannot be downloaded"
  },
  "download.err.ollama_not_running": {
-  "ja": "Ollama が動いていません。Ollama を起動してから再試行してください。",
+  "ja": "Ollama が起動していません。Ollama を起動してから再試行してください。",
   "en": "Ollama is not running. Start Ollama, then retry."
  },
  "download.err.mtran_not_running": {
-  "ja": "MTranServer が動いていません。MTranServer を起動してから再試行してください。",
+  "ja": "MTranServer が起動していません。MTranServer を起動してから再試行してください。",
   "en": "MTranServer is not running. Start MTranServer, then retry."
  },
  "download.err.mtran_token": {
-  "ja": "MTranServer がアクセストークンを拒否しました（TINYHONYAKUROUTER_MTRAN_TOKEN を確認）",
-  "en": "MTranServer rejected the access token (check TINYHONYAKUROUTER_MTRAN_TOKEN)"
+  "ja": "MTranServer がアクセストークンを拒否しました（アクセストークンの設定を確認）",
+  "en": "MTranServer rejected the access token (check the access token setting)"
  },
  "download.err.mtran_failed": {
   "ja": "MTranServer との通信に失敗しました: {error}",
@@ -900,11 +1136,11 @@
   "en": "MTranServer answered, but the model in {folder} is not complete"
  },
  "download.err.http": {
-  "ja": "HTTP {status} が返りました",
+  "ja": "HTTP {status} が返されました",
   "en": "HTTP {status} was returned"
  },
  "download.err.incomplete": {
-  "ja": "ダウンロードが最後まで終わりませんでした",
+  "ja": "ダウンロードが完了しませんでした",
   "en": "The download did not complete"
  },
  "download.err.bad_url": {
@@ -916,19 +1152,19 @@
   "en": "Cannot get it from the source: {error}"
  },
  "download.err.no_record": {
-  "ja": "配布元に、このアプリが読める {name}（{size} バイト）がありません",
+  "ja": "配布元に、このアプリが読み込める {name}（{size} バイト）がありません",
   "en": "The source has no {name} of {size} bytes that this app can read"
  },
  "download.err.hash": {
-  "ja": "{name} のハッシュか大きさが配布元の値と一致しません。ファイルは置いていません",
+  "ja": "{name} のハッシュまたはサイズが配布元の値と一致しません。ファイルは保存していません",
   "en": "The hash or size of {name} does not match the source. The file was not saved"
  },
  "download.err.exists": {
-  "ja": "{path} がすでにあり、内容が違います。上書きしないので、移動してから再試行してください",
+  "ja": "{path} がすでにあり、内容が異なります。上書きしないため、移動してから再試行してください",
   "en": "{path} already exists with other content. It is not overwritten; move it away and retry"
  },
  "download.err.place": {
-  "ja": "{path} に置けません: {error}",
+  "ja": "{path} に保存できません: {error}",
   "en": "Cannot save {path}: {error}"
  },
  "download.err.expand": {
@@ -944,7 +1180,7 @@
   "en": "Download"
  },
  "translate.unsupported_language": {
-  "ja": "この言語（{name}・{code}）は訳せません。訳せるモデルがありません",
+  "ja": "この言語（{name}・{code}）は翻訳できません。翻訳できるモデルがありません",
   "en": "This language ({name}, {code}) cannot be translated: no model is available for it"
  },
  "download.size_bergamot": {

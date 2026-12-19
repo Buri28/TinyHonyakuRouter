@@ -12,6 +12,9 @@ namespace TinyHonyakuRouter.Core
         public static string Get(string name, string fallback = null) =>
             Environment.GetEnvironmentVariable("TINYHONYAKUROUTER_" + name) ?? fallback;
 
+        /// <summary>OLLAMA_PORT が数字でないときのエラー文の始まり（画面では ScreenError が置き換える）。</summary>
+        public const string BadOllamaPort = "TINYHONYAKUROUTER_OLLAMA_PORT is not a port number";
+
         static int Port(string name, int fallback)
         {
             var text = Get(name);

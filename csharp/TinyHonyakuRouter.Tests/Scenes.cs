@@ -69,6 +69,10 @@ namespace TinyHonyakuRouter.Tests
             NativeInput.Register = (hwnd, mods, vk) => 0;  // 利用者のホットキーを取らない
             NativeInput.Unregister = hwnd => { };
             NativeInput.State = () => null;  // 外のクリックで閉じない
+            // 画面の色を選んで撮る（THR_SCENE_THEME=明るさ:アクセント色。例 light:#3366cc。EnvScope が TINYHONYAKUROUTER_ の変数を消すので別の名前）。
+            // THR_SCENE_THEME2 を付けると、訳文のウィンドウを出したまま色を変えて popup-recolored.png も撮る
+            var theme = Environment.GetEnvironmentVariable("THR_SCENE_THEME")?.Split(':');
+            if (theme?.Length == 2) Gui.Common.Theme.Set(theme[0], theme[1]);
             var window = new MainWindow(0);
             var quick = window.Quick;
             var area = Screen.PrimaryScreen.WorkingArea;
@@ -87,6 +91,13 @@ namespace TinyHonyakuRouter.Tests
             while (!(quick.Popup != null && quick.Popup.Visible && quick.Popup.ShowsText) && DateTime.UtcNow < deadline) Pump(0.05);
             Pump(0.5);
             Shot(quick.Popup.Handle, Path.Combine(outDir, "popup.png"));
+            var theme2 = Environment.GetEnvironmentVariable("THR_SCENE_THEME2")?.Split(':');
+            if (theme2?.Length == 2)
+            {
+                Gui.Common.Theme.Set(theme2[0], theme2[1]);
+                Pump(0.5);
+                Shot(quick.Popup.Handle, Path.Combine(outDir, "popup-recolored.png"));
+            }
             // 文字が無いとき（1行の文）
             quick.Popup.Close();
             quick.ReadClipboard = () => "";
@@ -95,6 +106,18 @@ namespace TinyHonyakuRouter.Tests
             while (!(quick.Popup.Visible && !quick.Popup.ShowsText) && DateTime.UtcNow < deadline) Pump(0.05);
             Pump(0.5);
             Shot(quick.Popup.Handle, Path.Combine(outDir, "popupmsg.png"));
+            quick.Popup.Close();
+            // MTranServer につながらないとき（API の文を、画面の文に置き換えて出す）
+            quick.ReadClipboard = () => english;
+            quick.Translate = request => (502, new JsonObject
+            {
+                ["error"] = "MTranServer is not reachable at 127.0.0.1:8989. Start it or check TINYHONYAKUROUTER_MTRAN_URL",
+            });
+            quick.FromClipboard();
+            deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!(quick.Popup.Visible && quick.Popup.Message.Text != I18n.Tr("quick.translating")) && DateTime.UtcNow < deadline) Pump(0.05);
+            Pump(0.5);
+            Shot(quick.Popup.Handle, Path.Combine(outDir, "popuperror.png"));
             quick.Popup.Close();
             // トレイのメニュー
             window.TrayMenu.Show(anchor);

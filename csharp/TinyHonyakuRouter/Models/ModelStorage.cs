@@ -271,6 +271,7 @@ namespace TinyHonyakuRouter.Models
         /// <summary>アンインストール時に、専用フォルダー内のモデルと OPUS-MT の追加部品を消す。</summary>
         public static void RemoveLocalModelData()
         {
+            LibreRuntime.Uninstall();
             RemoveLocalModels();
 
             var runtime = Path.GetFullPath(OpusRuntime.Folder);

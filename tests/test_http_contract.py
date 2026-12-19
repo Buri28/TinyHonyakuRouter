@@ -41,6 +41,10 @@ def free_port():
         return probe.getsockname()[1]
 
 
+CHROME_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36"
+EDGE_UA = CHROME_UA + " Edg/159.0.0.0"
+HEADLESS_CHROME_UA = CHROME_UA.replace(" Chrome/", " HeadlessChrome/")
+
 class Mock:
     """A small HTTP server; handler(method, path, headers, body) returns (status, object or bytes)."""
 
@@ -250,7 +254,8 @@ class ContractTests(Base):
         server = self.start()
         status, data = server.call("/engines")
         self.assertEqual(status, 200)
-        self.assertEqual(list(data), ["engines", "default"])
+        self.assertEqual(list(data), ["engines", "default", "browsers"])
+        self.assertEqual(list(data["browsers"]), ["chrome", "edge"])
         # The window selects the first usable engine (ctranslate2 and builtin are missing): requests without an engine use it.
         self.assertEqual(data["default"], {"engine": "ollama", "model": MODEL})
         engines = data["engines"]
@@ -393,15 +398,15 @@ class ContractTests(Base):
                                         headers=headers)
         data = json.loads(body)
         self.assertEqual((status, data["error"]), (409, SPANISH_MODEL_MISSING))
-        self.assertEqual([d["id"] for d in data["downloads"]], ["bergamot-es-en"])
+        self.assertEqual([d["id"] for d in data["downloads"] if d["engine"] not in ("chrome", "edge")], ["bergamot-es-en"])
         self.assertEqual(data["downloads"][0]["engine"], "builtin")
         status, data = server.call("/download?source=es&target=en", headers=headers)
-        self.assertEqual([d["id"] for d in data["downloads"]], ["bergamot-es-en"])
+        self.assertEqual([d["id"] for d in data["downloads"] if d["engine"] not in ("chrome", "edge")], ["bergamot-es-en"])
         self.assertEqual(server.call("/download?source=xx&target=en", headers=headers)[0], 400)
         # en→ja も無ければ、まとめた取得案（〇〇語→en ＋ en→ja。並びは en→ja の取得案と同じ）
         self.ollama_installed = False
         status, data = server.call("/download?source=es&target=ja", headers=headers)
-        self.assertEqual([d["id"] for d in data["downloads"]], ["bergamot-es-en+builtin", "bergamot-es-en+ollama",
+        self.assertEqual([d["id"] for d in data["downloads"] if d["engine"] not in ("chrome", "edge")], ["bergamot-es-en+builtin", "bergamot-es-en+ollama",
                                                           "bergamot-es-en+opus-mt-en-ja", "bergamot-es-en+mtran:en_ja"])
         self.assertEqual(data["downloads"][0]["model"], "bergamot-es-en + bergamot-en-ja")
 
@@ -733,6 +738,143 @@ class ExeTests(Base):
                     process.wait(10)
             self.assertEqual(process.returncode, 0)
         self.assertEqual(self.run_exe(port="x").returncode, 3)
+
+
+
+
+class LocalAlternativeTests(Base):
+    def test_libretranslate_catalog_and_translate(self):
+        def handle(method, path, headers, body):
+            if path == "/languages":
+                return 200, [{"code": "en", "targets": ["ja"]}, {"code": "ja", "targets": ["en"]},
+                             {"code": "zh", "targets": ["en"]}, {"code": "unknown", "targets": ["ja"]}]
+            if path == "/translate":
+                return 200, {"translatedText": "ローカル翻訳"}
+            return 404, {}
+        libre = self.mock(handle)
+        server = self.start(TINYHONYAKUROUTER_LIBRETRANSLATE_URL=f"http://127.0.0.1:{libre.port}")
+        entry = server.call("/engines")[1]["engines"]["libretranslate"][0]
+        self.assertEqual(entry["pairs"], [["en", "ja"], ["ja", "en"]])
+        self.assertTrue(entry["available"])
+        status, result = self.translate(engine="libretranslate", model="default")
+        self.assertEqual((status, result["translation"]), (200, "ローカル翻訳"))
+        payload = next(json.loads(body) for method, path, _, body in libre.requests if path == "/translate")
+        self.assertEqual(payload, {"q": "Hello", "source": "en", "target": "ja", "format": "text"})
+
+    def test_edge_local_bridge_is_independent(self):
+        server = self.start(TINYHONYAKUROUTER_EDGE_TRANSLATION="1")
+        self.assertEqual(server.raw("/chrome-translation")[0], 404)
+        status, headers, body, _ = server.raw("/edge-translation")
+        self.assertEqual(status, 200)
+        self.assertIn(b"/edge-translation.js", body)
+        self.assertIn("Edge".encode(), body)
+        status, _, script, _ = server.raw("/edge-translation.js")
+        self.assertEqual(status, 200)
+        self.assertIn(b'const engine = "edge"', script)
+        self.assertIn(b'"sr-Latn"', script)
+        path = "/edge-translation/poll"
+        headers = {"Origin": f"http://127.0.0.1:{server.port}", "Content-Type": "application/json",
+                   "X-TinyHonyakuRouter-Browser": "edge", "User-Agent": EDGE_UA}
+        request = {"worker": "0123456789abcdef0123456789abcdef", "pairs": ["fr-ja", "sw-en", "xx-ja"]}
+        self.assertEqual(server.call(path, request, headers={**headers, "User-Agent": CHROME_UA})[0], 403)
+        self.assertEqual(server.call(path, request, headers=headers), (200, {}))
+        engines = server.call("/engines")[1]
+        self.assertEqual(engines["engines"]["edge"][0]["pairs"], [["fr", "ja"], ["sw", "en"]])
+        self.assertNotIn("chrome", engines["engines"])
+        self.assertEqual(engines["browsers"]["edge"]["prepared"], [["fr", "ja"], ["sw", "en"]])
+        self.assertTrue(engines["browsers"]["edge"]["connected"])
+        # Edge accepts languages Chrome does not (Swahili); Chrome is not used for them.
+        self.assertIn(self.translate("test", "sw", "ja", engine="chrome", model="default")[0], (400, 409))
+        self.assertEqual(self.translate("test", "xx", "ja", engine="edge", model="default")[0], 400)
+        replies = []
+        client = threading.Thread(target=lambda: replies.append(
+            self.translate("Bonjour", "fr", "ja", engine="edge", model="default")), daemon=True)
+        client.start()
+        deadline = time.monotonic() + 8
+        while True:
+            _, job = server.call(path, request, headers=headers)
+            if job.get("id"):
+                break
+            self.assertLess(time.monotonic(), deadline, "Edge received no job")
+            time.sleep(0.05)
+        self.assertEqual((job["source"], job["target"], job["text"]), ("fr", "ja", "Bonjour"))
+        self.assertEqual(server.call(path, dict(request, job=job["id"], answer="こんにちは"), headers=headers), (200, {}))
+        client.join(8)
+        self.assertEqual((replies[0][0], replies[0][1]["translation"], replies[0][1]["engine"]), (200, "こんにちは", "edge"))
+        # A failure in Edge is reported with Edge's reason instead of a bare "failed".
+        client = threading.Thread(target=lambda: replies.append(
+            self.translate("Salut", "fr", "ja", engine="edge", model="default")), daemon=True)
+        client.start()
+        deadline = time.monotonic() + 8
+        while True:
+            _, job = server.call(path, request, headers=headers)
+            if job.get("id"):
+                break
+            self.assertLess(time.monotonic(), deadline, "Edge received no second job")
+            time.sleep(0.05)
+        reason = "NotAllowedError: Requires a user gesture"
+        self.assertEqual(server.call(path, dict(request, job=job["id"], error=reason), headers=headers), (200, {}))
+        client.join(8)
+        self.assertEqual(replies[1][0], 502)
+        self.assertIn(reason, replies[1][1]["error"])
+
+    def test_chrome_local_bridge_round_trip_and_origin(self):
+        server = self.start(TINYHONYAKUROUTER_CHROME_TRANSLATION="1")
+        status, headers, body, _ = server.raw("/chrome-translation")
+        self.assertEqual(status, 200)
+        self.assertIn(b"/chrome-translation.js", body)
+        self.assertIn(b"Chrome", body)
+        self.assertIn("frame-ancestors 'none'", headers["Content-Security-Policy"])
+        self.assertEqual(server.raw("/chrome-translation", headers={"Host": "other.example"})[0], 403)
+        worker = "0123456789abcdef0123456789abcdef"
+        path = "/chrome-translation/poll"
+        headers = {"Origin": f"http://127.0.0.1:{server.port}", "Content-Type": "application/json",
+                   "X-TinyHonyakuRouter-Browser": "chrome", "User-Agent": CHROME_UA}
+        request = {"worker": worker, "pairs": ["en-ja"]}
+        self.assertEqual(server.call(path, request, headers={**headers, "Origin": "https://other.example"})[0], 403)
+        # The Chrome page opened in Edge (or with another browser's header) must not act as Chrome.
+        self.assertEqual(server.call(path, request, headers={**headers, "User-Agent": EDGE_UA})[0], 403)
+        self.assertEqual(server.call(path, request, headers={**headers, "X-TinyHonyakuRouter-Browser": "edge"})[0], 403)
+        # The app starts Chrome headless in the background; its user agent says HeadlessChrome.
+        headless = {**headers, "User-Agent": HEADLESS_CHROME_UA}
+        self.assertEqual(server.call(path, {"worker": "2" * 32, "pairs": []}, headers=headless), (200, {}))
+        self.assertEqual(server.call(path, {"worker": "2" * 32, "disconnect": True}, headers=headless), (200, {}))
+        self.assertEqual(server.call(path, request, headers=headers), (200, {}))
+        self.assertTrue(server.call("/engines")[1]["engines"]["chrome"][0]["available"])
+        sources = "en ja zh-Hans zh-Hant ko ar bg bn cs da de el es fi fr he hi hr hu id it kn lt mr nl nb pl pt ro ru sk sl sv ta te th tr uk vi".split()
+        expected = [[s, t] for s in sources for t in ("ja", "en") if s != t]
+        def chrome(source, target):
+            return self.translate("test", source, target, engine="chrome", model="default")
+        for code in sources + ["zh", "no"]:
+            if code != "en":
+                self.assertEqual(chrome(code, "en")[0], 409, code)
+        self.assertEqual(chrome("ko", "fr")[0], 400)
+        self.assertEqual(chrome("xx", "ja")[0], 400)
+        self.assertEqual(chrome("ja", "ja")[0], 422)
+        all_pairs = ["-".join(p) for p in expected] + ["en-en", "xx-ja", "ko-fr"]
+        server.call(path, dict(request, pairs=all_pairs), headers=headers)
+        self.assertEqual(server.call("/engines")[1]["engines"]["chrome"][0]["pairs"], expected)
+        server.call(path, request, headers=headers)
+        self.assertEqual(chrome("zh-Hant", "ja")[0], 409)
+        replies = []
+        client = threading.Thread(target=lambda: replies.append(self.translate(engine="chrome", model="default")), daemon=True)
+        client.start()
+        deadline = time.monotonic() + 8
+        while True:
+            _, job = server.call(path, request, headers=headers)
+            if job.get("id"):
+                break
+            self.assertLess(time.monotonic(), deadline, "Chrome received no job")
+            time.sleep(0.05)
+        self.assertEqual((job["source"], job["target"], job["text"]), ("en", "ja", "Hello"))
+        self.assertEqual(server.call(path, request, headers=headers), (200, {}))
+        reply = dict(request, job=job["id"], answer="ブラウザー翻訳")
+        self.assertEqual(server.call(path, reply, headers=headers), (200, {}))
+        client.join(8)
+        self.assertEqual(server.call(path, {"worker": worker, "disconnect": True}, headers=headers), (200, {}))
+        replacement = dict(request, worker="1" * 32)
+        self.assertEqual(server.call(path, replacement, headers=headers), (200, {}))
+        self.assertEqual((replies[0][0], replies[0][1]["translation"]), (200, "ブラウザー翻訳"))
 
 
 if __name__ == "__main__":

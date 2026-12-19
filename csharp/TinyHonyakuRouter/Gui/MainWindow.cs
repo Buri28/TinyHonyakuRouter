@@ -74,8 +74,12 @@ namespace TinyHonyakuRouter.Gui
         public readonly Label Status, HotkeyStatus, CacheLimit, CacheUsage, SourceLabel, OutputLabel, DictionaryLabel;
         public readonly TextBox Source, Output;
         public readonly Button Toggle, RefreshButton, ManageModels, SettingsButton, UpdateButton,
-                               DictionaryNew, DictionaryEdit, DictionaryFolder, DictionaryRefresh, CacheClear, Translate;
+                               DictionaryNew, DictionaryEdit, DictionaryFolder, DictionaryRefresh, CacheList, CacheClear, Translate;
         public readonly ComboBox Engine, Model, Pair, DictionaryBox;
+        public readonly Button BrowserSetupButton, Compare;
+        internal Func<BrowserTranslation, string, bool> LaunchBrowserTranslation;
+        internal Func<BrowserTranslation, bool> BrowserInstalled = browser => browser.SupportsApi();
+        bool browserChosenForSetup, libreChosenForSetup;
         readonly Label[] fieldLabels;
         public readonly GroupBox CacheBox;
         public readonly CheckBox CacheEnabled;
@@ -93,6 +97,7 @@ namespace TinyHonyakuRouter.Gui
         readonly System.Windows.Forms.Timer cacheTimer = new System.Windows.Forms.Timer { Interval = 200 };
         readonly Action cacheListener;
         readonly Action clientDownloadListener;
+        readonly Dictionary<BrowserTranslation, Action> browserReadyListeners = new Dictionary<BrowserTranslation, Action>();
         bool loadingCombos;
         bool listing;  // エンジンの一覧を作り直している間（選択を保存しない）
 
@@ -119,7 +124,24 @@ namespace TinyHonyakuRouter.Gui
                 DownloadEnded("ok", "");
             });
             ClientDownload.Succeeded += clientDownloadListener;
-            var column = Ui.Column();
+            LaunchBrowserTranslation = OpenBrowserWindow;
+            foreach (var browser in BrowserTranslation.All)
+            {
+                Action listener = () => Post(() =>
+                {
+                    if (Quitting || Server == null) return;
+                    // Reconnecting a saved worker must not replace the translation with catalog messages.
+                    if (catalog.Get(browser.Engine) is List<object> entries &&
+                        entries.OfType<JsonObject>().Any(entry => entry.Get("pairs") is List<object> pairs &&
+                            pairs.Count == browser.Pairs().Count && browser.Pairs().All(p => pairs.OfType<List<object>>().Any(row => row.SequenceEqual(p)))))
+                        return;
+                    if (Busy) enginesPending = true;
+                    else Request("/engines");
+                });
+                browserReadyListeners[browser] = listener;
+                browser.ReadyChanged += listener;
+            }
+            var column = Ui.Column(new Padding(Ui.S(7)));
             Status = Ui.Add(column, Ui.Label());
             HotkeyStatus = Ui.Add(column, Ui.Wrapping());
             Toggle = Ui.Button("", (s, e) => ToggleServer());
@@ -133,11 +155,24 @@ namespace TinyHonyakuRouter.Gui
             Model = Combo();
             Pair = Combo();
             fieldLabels = new[] { Ui.Label(), Ui.Label(), Ui.Label() };
-            Ui.FormRow(form, fieldLabels[0], Engine);
+            BrowserSetupButton = Ui.Button("", (s, e) => OpenBrowserTranslation());
+            Ui.FormRow(form, fieldLabels[0], Ui.Row(Ui.Grow(Engine), BrowserSetupButton));
             Ui.FormRow(form, fieldLabels[1], Model);
             Ui.FormRow(form, fieldLabels[2], Pair);
             // 選び直したら保存する。一覧の作り直し（取り直し・停止）で先頭に戻ったときは、保存した選択を消さない
-            Engine.SelectedIndexChanged += (s, e) => { if (!loadingCombos) { Models(); if (!listing) SaveSelection(); } };
+            Engine.SelectedIndexChanged += (s, e) =>
+            {
+                if (loadingCombos) return;
+                Models();
+                if (listing) return;
+                UpdateSetupButton();
+                libreChosenForSetup = false;
+                browserChosenForSetup = BrowserNeedsSetup;
+                if (BrowserNeedsSetup && Server != null) OpenBrowserTranslation();
+                else if (BrowserNeedsSetup) Output.Text = SetupInstruction();
+                else if (BrowserTranslation.All.Any(b => Output.Text == SetupInstruction(b))) Output.Clear();
+                SaveSelection();
+            };
             Model.SelectedIndexChanged += (s, e) => { if (!loadingCombos) { Pairs(); if (!listing) SaveSelection(); } };
             DictionaryLabel = Ui.Label();
             DictionaryBox = Combo();
@@ -158,8 +193,9 @@ namespace TinyHonyakuRouter.Gui
             CacheSize = new SuffixSpin { Suffix = " MB", Minimum = 1, Maximum = Settings.CacheMaxMb, Width = Ui.S(100) };
             CacheSize.Value = Math.Max(1, Math.Min(Settings.CacheMaxMb, settings.MaxMb));
             CacheSize.ValueChanged += (s, e) => SaveCache();
+            CacheList = Ui.Button("", (s, e) => BrowseCache());
             CacheClear = Ui.Button("", (s, e) => ClearCache());
-            Ui.Add(cacheColumn, Ui.Row(CacheEnabled, CacheLimit, CacheSize, null, CacheClear));
+            Ui.Add(cacheColumn, Ui.Row(CacheEnabled, CacheLimit, CacheSize, null, CacheList, CacheClear));
             // バーは 使用量 / 上限 を 0.1 % 刻みで
             CacheBar = new Bar { Maximum = 1000, Height = Ui.S(12) };
             CacheUsage = Ui.Label();
@@ -169,6 +205,7 @@ namespace TinyHonyakuRouter.Gui
             cacheColumn.Dock = DockStyle.Fill;
             CacheBox.Controls.Add(cacheColumn);
             Ui.Add(column, CacheBox);
+            browserTimer.Tick += (s, e) => ReapClosedWindows();
             cacheTimer.Tick += (s, e) => MeasureCache();
             // 待っている間は始め直さない：訳し続けていても 0.2 秒ごとに更新する
             cacheListener = () => Post(() => { if (!cacheTimer.Enabled) cacheTimer.Start(); });
@@ -177,11 +214,25 @@ namespace TinyHonyakuRouter.Gui
             Output = Ui.TextArea(readOnly: true);
             SourceLabel = Ui.Add(column, Ui.Label());
             Ui.Add(column, Source, 50);
-            Translate = Ui.Add(column, Ui.Button("", (s, e) => Submit()));
+            Translate = Ui.Button("", (s, e) => Submit());
+            Compare = Ui.Button("", (s, e) =>
+            {
+                using (var dialog = new ComparisonDialog(Source.Text, (Pair.SelectedItem as Item)?.Data as string[], runOnShow: true))
+                    dialog.ShowDialog(this);
+            });
+            Ui.Add(column, Ui.Row(Ui.Grow(Translate), Compare));
             OutputLabel = Ui.Add(column, Ui.Label());
             Ui.Add(column, Output, 50);
+            SourceLabel.Tag = OutputLabel.Tag = Status.Tag = "heading";
+            // メイン画面だけ行間を詰め、入力欄とボタンの高さは保つ。
+            foreach (var panel in new[] { column, form, cacheColumn })
+                foreach (Control control in panel.Controls)
+                    if (control.Margin.Top > 0)
+                        control.Margin = new Padding(0, Ui.S(4), control.Margin.Right, 0);
+            foreach (var button in new[] { Toggle, ManageModels, SettingsButton, DictionaryNew, DictionaryEdit, CacheClear })
+                button.MinimumSize = Ui.S(60, 23);
             Controls.Add(column);
-            ClientSize = Ui.S(600, 600);
+            ClientSize = Ui.S(550, 510);
             MinimumSize = new Size(Width - ClientSize.Width + column.GetPreferredSize(Size.Empty).Width, 0);
             Theme.Apply(this);
             Output.BackColor = Theme.Field;  // 読み取り専用でも、Qt と同じく入力欄の色
@@ -230,6 +281,7 @@ namespace TinyHonyakuRouter.Gui
         {
             RefreshButton.Text = I18n.Tr("button.refresh_engines");
             ManageModels.Text = I18n.Tr("button.models");
+            UpdateSetupButton();
             SettingsButton.Text = I18n.Tr("button.settings");
             var keys = new[] { "label.engine", "label.model", "label.pair" };
             for (var i = 0; i < 3; i++) fieldLabels[i].Text = I18n.Tr(keys[i]);
@@ -243,12 +295,14 @@ namespace TinyHonyakuRouter.Gui
             CacheBox.Text = I18n.Tr("cache.group");
             CacheEnabled.Text = I18n.Tr("cache.enabled");
             CacheLimit.Text = I18n.Tr("cache.limit");
+            CacheList.Text = I18n.Tr("cache.list");
             CacheClear.Text = I18n.Tr("cache.clear");
             tips.SetToolTip(CacheClear, I18n.Tr("tip.cache_clear"));
             tips.SetToolTip(CacheBar, I18n.Tr("tip.cache_bar"));
             tips.SetToolTip(CacheUsage, I18n.Tr("tip.cache_bar"));
             SourceLabel.Text = I18n.Tr("label.source");
             Translate.Text = I18n.Tr("button.translate");
+            Compare.Text = I18n.Tr("button.compare");
             OutputLabel.Text = I18n.Tr("label.output");
             showAction.Text = I18n.Tr("tray.show");
             clipboardAction.Text = I18n.Tr("tray.translate_clipboard");
@@ -285,10 +339,385 @@ namespace TinyHonyakuRouter.Gui
             }
             catch (Exception error) when (error is System.ComponentModel.Win32Exception || error is FileNotFoundException || error is InvalidOperationException)
             {
-                Log.Write("cannot open " + url + ": " + error.Message);
+                Log.Write("cannot open " + url.Split('?')[0] + ": " + error.Message);
                 return false;
             }
         };
+
+        /// <summary>今選んでいるブラウザー翻訳のエンジン（無ければ null）。</summary>
+        BrowserTranslation SelectedBrowser => BrowserTranslation.For(Engine.SelectedItem);
+
+        /// <summary>「〇〇を開く」で開くブラウザー：選んでいるブラウザー、無ければ導入済みのもの（Chrome、Edge の順）。</summary>
+        BrowserTranslation SetupBrowser => SelectedBrowser ?? BrowserTranslation.All.FirstOrDefault(BrowserInstalled) ?? BrowserTranslation.Chrome;
+
+        void UpdateSetupEnabled() => BrowserSetupButton.Enabled = !Busy && SelectedBrowser != null;
+
+        void UpdateSetupButton()
+        {
+            var browser = SetupBrowser;
+            UpdateSetupEnabled();
+            BrowserSetupButton.Text = I18n.Tr("button.browser_setup", ("name", browser.Name));
+            tips.SetToolTip(BrowserSetupButton, I18n.Tr("browser.setup_help", ("name", browser.Name)));
+        }
+
+        string SetupInstruction(BrowserTranslation browser = null)
+        {
+            browser = browser ?? SetupBrowser;
+            // 準備用のウィンドウを開いている間は、そのウィンドウでの手順を出す。
+            lock (browserProcessLock)
+                if (setupWindows.Any(window => window.Browser == browser && window.Running))
+                    return I18n.Tr("browser.setup_help", ("name", browser.Name)).Replace("\n", "\r\n");
+            return I18n.Tr("browser.select_setup", ("name", browser.Name), ("product", browser.Product)).Replace("\n", "\r\n");
+        }
+
+        // 準備用のウィンドウ（利用者が方向を選んで取得する）と、取得済みの方向を訳す裏のプロセス。どちらも専用プロファイル。
+        readonly object browserProcessLock = new object();
+        readonly Dictionary<BrowserTranslation, BrowserProcess> browserBackground = new Dictionary<BrowserTranslation, BrowserProcess>();
+        readonly System.Windows.Forms.Timer browserTimer = new System.Windows.Forms.Timer { Interval = 1000 };
+        readonly List<BrowserProcess> setupWindows = new List<BrowserProcess>();
+        bool browsersStopping;  // 待ち受けを止めている間は裏のブラウザーを起動しない
+        static string BrowserPageUrl(BrowserTranslation browser, int port) => $"http://127.0.0.1:{port}{browser.Page}";
+
+        bool OpenBrowserWindow(BrowserTranslation browser, string url)
+        {
+            try
+            {
+                var visible = setupWindows.FirstOrDefault(w => w.Browser == browser && w.Running);
+                if (visible != null) return visible.OpenTranslation(url);
+                var process = BrowserProcess.Start(browser, url, false);
+                if (process == null) return false;
+                lock (browserProcessLock)
+                {
+                    setupWindows.RemoveAll(window => { if (window.Running) return false; window.Dispose(); return true; });
+                    setupWindows.Add(process);
+                    browserTimer.Start();
+                }
+                return true;
+            }
+            catch (Exception error) when (error is System.ComponentModel.Win32Exception || error is IOException
+                                           || error is UnauthorizedAccessException || error is InvalidOperationException)
+            {
+                Log.Write($"cannot open {browser.Name} translation: " + error.Message);
+                return false;
+            }
+        }
+
+        bool StartBrowserBackground(BrowserTranslation browser, int port)
+        {
+            lock (browserProcessLock)
+            {
+                var server = Server;
+                if (browsersStopping || server == null || server.Port != port) return false;
+                // 準備用のウィンドウが同じプロファイルを使っている間は起動しない（2つ目は既存のブラウザーにタブとして渡ってしまう）。
+                if (setupWindows.Any(window => window.Browser == browser && window.Running))
+                {
+                    // 管理画面がプロファイルを保持中なら、同じブラウザーに翻訳ページを渡す。
+                    return !HttpApi.ClientTranslation && !browser.Connected && setupWindows.Any(window => window.Browser == browser && window.ModelManager && window.Running)
+                        && OpenBrowserWindow(browser, BrowserPageUrl(browser, port));
+                }
+                if (browserBackground.TryGetValue(browser, out var running) && running.Running)
+                {
+                    // 動いているのにページがつながっていない（ページが落ちた・閉じた）なら起動し直す。起動直後は待つ。
+                    if (browser.Connected || DateTime.Now - running.StartTime < TimeSpan.FromSeconds(20)) return true;
+                    Log.Write($"{browser.Name} background browser stopped polling; restarting it");
+                    running.Close(0);
+                }
+                running?.Dispose();
+                browserBackground.Remove(browser);
+                try
+                {
+                    var process = BrowserProcess.Start(browser, BrowserPageUrl(browser, port), true);
+                    if (process == null) return false;
+                    browserBackground[browser] = process;
+                    return true;
+                }
+                catch (Exception error) when (error is System.ComponentModel.Win32Exception || error is IOException
+                                               || error is UnauthorizedAccessException || error is InvalidOperationException)
+                {
+                    Log.Write($"cannot start {browser.Name} translation in the background: " + error.Message);
+                    return false;
+                }
+            }
+        }
+
+        /// <summary>裏で動かしているブラウザーを止める。ページに閉じるよう伝え、閉じなければプロセスごと終了させる。</summary>
+        void StopBrowserBackground(BrowserTranslation browser)
+        {
+            lock (browserProcessLock)
+            {
+                if (!browserBackground.TryGetValue(browser, out var process)) return;
+                try
+                {
+                    browser.ClosingBackground = true;
+                    process.Close(2500);
+                }
+                finally
+                {
+                    browser.ClosingBackground = false;
+                    process.Dispose();
+                    browserBackground.Remove(browser);
+                    browser.Disconnect();
+                }
+            }
+        }
+
+        /// <summary>このアプリが開いた専用プロファイルのブラウザーを全部止める（待ち受けを止めるとき・終了するとき）。</summary>
+        void StopBrowsers()
+        {
+            foreach (var browser in BrowserTranslation.All) StopBrowserBackground(browser);
+            lock (browserProcessLock)
+            {
+                foreach (var window in setupWindows)
+                {
+                    if (window.Running) window.Close(3000);
+                    window.Dispose();
+                }
+                setupWindows.Clear();
+                browserTimer.Stop();
+            }
+        }
+
+        // --no-startup-window では最後のウィンドウを閉じた後も本体が残ることがある。
+        void ReapClosedWindows()
+        {
+            if (!Monitor.TryEnter(browserProcessLock)) return;
+            try
+            {
+                setupWindows.RemoveAll(window =>
+                {
+                    if (window.Running)
+                    {
+                        if (!window.WindowsClosed || !Monitor.TryEnter(window.Browser)) return false;
+                        try { window.Close(1500); }
+                        finally { Monitor.Exit(window.Browser); }
+                    }
+                    window.Dispose();
+                    return true;
+                });
+                if (setupWindows.Count == 0) browserTimer.Stop();
+            }
+            finally { Monitor.Exit(browserProcessLock); }
+        }
+
+        // Both download workers run off the UI thread. Only report success once the
+        // requested direction is ready and the retry will use this browser.
+        void SelectExternal(string engine)
+        {
+            listing = true;
+            try {
+                if (!Engine.Items.Contains(engine)) Engine.Items.Add(engine);
+                Engine.SelectedItem = engine;
+            }
+            finally { listing = false; }
+            Engines.Selection = (engine, "default");
+            UpdateSetupButton();
+            browserChosenForSetup = BrowserTranslation.For(engine) != null;
+            libreChosenForSetup = engine == LibreTranslation.Engine;
+        }
+
+        void SetupUi(Action CheckSetup, Action action)
+        {
+            var task = new System.Threading.Tasks.TaskCompletionSource<bool>();
+            if (!Post(() => {
+                try { CheckSetup(); action(); task.SetResult(true); }
+                catch (Exception ex) { task.SetException(ex); }
+            })) throw new DownloadCancelled();
+            while (!task.Task.IsCompleted) { CheckSetup(); Thread.Sleep(50); }
+            task.Task.GetAwaiter().GetResult();
+        }
+
+        string PrepareLibre(string from, string to, DownloadCancel cancel)
+        {
+            var pair = from + "-" + to;
+            bool Ready() => LibreTranslation.Pairs().Any(p => p[0] == from && p[1] == to);
+            void Check()
+            {
+                if (cancel.IsSet || Quitting || Server == null) throw new DownloadCancelled();
+            }
+            if (!Ready())
+            {
+                if (!LibreRuntime.Managed) throw new DownloadError(LibreRuntime.T(
+                    $"接続先の LibreTranslate に {pair} を追加して再試行してください。",
+                    $"Add {pair} to the LibreTranslate server and retry."));
+                var closed = new System.Threading.Tasks.TaskCompletionSource<bool>();
+                SetupUi(Check, () => {
+                    var dialog = new LibreDialog(pair) { TopMost = true };
+                    var timer = new System.Windows.Forms.Timer { Interval = 250 };
+                    timer.Tick += (s, e) => { if (cancel.IsSet || Quitting || Server == null) dialog.Close(); };
+                    dialog.Disposed += (s, e) => { timer.Dispose(); closed.TrySetResult(true); };
+                    try { dialog.Show(); timer.Start(); }
+                    catch { dialog.Dispose(); throw; }
+                });
+                while (!closed.Task.Wait(100)) Check();
+                Check();
+                if (!LibreRuntime.Managed || !Ready()) throw new DownloadCancelled();
+            }
+            SetupUi(Check, () => SelectExternal(LibreTranslation.Engine));
+            return "LibreTranslate " + pair + LibreRuntime.T(" 準備完了", " ready");
+        }
+
+        internal void AcquireBrowser(BrowserTranslation browser, string from, string to,
+            Action<long, long?> progress, DownloadCancel cancel)
+        {
+            lock (browser)
+            {
+                if (browser.Pairs().Any(p => p[0] == from && p[1] == to))
+                {
+                    browser.RememberReady(from, to);
+                    return;
+                }
+                var failure = new DownloadError(browser.Name + " cannot download in the background. Choose another engine.");
+                var deadline = DateTime.UtcNow.AddSeconds(30);
+                void Check()
+                {
+                    cancel.Check();
+                    if (Quitting || Server == null || DateTime.UtcNow > deadline) throw failure;
+                }
+                Check();
+                browser.Acquiring = true;
+                browser.Acquisition = null;
+                browser.IdleAfterCancel = false;
+                var active = Guid.NewGuid().ToString("N");
+                var success = false;
+                try
+                {
+                    BrowserProcess process;
+                    var port = Server.Port;
+                    lock (browserProcessLock)
+                    {
+                        if (setupWindows.Any(w => w.Browser == browser && w.Running) ||
+                            !StartBrowserBackground(browser, port) || !browserBackground.TryGetValue(browser, out process))
+                            throw failure;
+                    }
+                    while (!browser.Connected) { Check(); Thread.Sleep(100); }
+                    if (browser.Unavailable(from + "-" + to)) throw failure;
+                    deadline = DateTime.UtcNow.AddSeconds(10);
+                    var task = process.Acquire(BrowserPageUrl(browser, port), from, to, active);
+                    while (!task.IsCompleted) { Check(); Thread.Sleep(100); }
+                    task.GetAwaiter().GetResult();
+                    deadline = DateTime.UtcNow.AddSeconds(195);
+                    while (true)
+                    {
+                        Check();
+                        if (!browser.Connected) throw failure;
+                        var status = browser.Acquisition;
+                        if (!Equals(status?.Get("token"), active)) { Thread.Sleep(150); continue; }
+                        var state = status.Get("state") as string;
+                        if (state == "NotSupportedError")
+                            throw new DownloadError(browser.Name + " could not create a translator for this pair. Choose another engine.");
+                        if (state == "ready" && browser.Pairs().Any(p => p[0] == from && p[1] == to)) break;
+                        if (state != null && state != "starting" && state != "ready")
+                            throw new DownloadError(browser.Name + " download failed (" + state + "). Choose another engine.");
+                        if (int.TryParse(status?.Get("percent")?.ToString(), out var percent) && percent > 0 && percent < 100)
+                            progress(percent, 100);
+                        Thread.Sleep(150);
+                    }
+                    cancel.Check();
+                    browser.RememberReady(from, to);
+                    success = true;
+                }
+                finally
+                {
+                    // Give Translator.create a chance to abort before closing its process.
+                    // Restarting Chrome mid-transfer can stall the next request.
+                    if (cancel.IsSet && browser.Connected)
+                    {
+                        browser.AbortToken = active;
+                        var until = DateTime.UtcNow.AddSeconds(3);
+                        while (DateTime.UtcNow < until && browser.Connected)
+                        {
+                            var result = browser.Acquisition;
+                            if (Equals(result?.Get("token"), active) && Equals(result.Get("state"), "Aborted"))
+                            {
+                                browser.IdleUntil = DateTime.UtcNow.AddSeconds(45);
+                                browser.IdleAfterCancel = true;
+                                break;
+                            }
+                            Thread.Sleep(100);
+                        }
+                        browser.AbortToken = null;
+                    }
+                    browser.Acquiring = false;
+                    if (!success && !browser.IdleAfterCancel) StopBrowserBackground(browser);
+                }
+            }
+        }
+
+        string PrepareBrowser(BrowserTranslation browser, string from, string to, DownloadCancel cancel)
+        {
+            var pair = from + "-" + to;
+            var ja = I18n.Current == "ja";
+            var error = new DownloadError(browser.Name + (ja ? " で翻訳を準備できませんでした。" : " translation setup failed."));
+            var deadline = DateTime.UtcNow.AddMinutes(3);
+            void CheckSetup()
+            {
+                if (cancel.IsSet || Quitting || Server == null) throw new DownloadCancelled();
+                if (DateTime.UtcNow >= deadline || browser.Unavailable(pair)) throw error;
+            }
+            void OnUi(Action action) => SetupUi(CheckSetup, action);
+            CheckSetup();
+            if (!browser.EnsureReady(from, to))
+            {
+                try
+                {
+                    BrowserProcess setup = null;
+                    OnUi(() => {
+                        browser.RequestedPair = pair;
+                        // A second tab would be refused while the first one owns the worker.
+                        lock (browserProcessLock)
+                        {
+                            if ((!browser.Connected || browserBackground.ContainsKey(browser)) && !LaunchSetup(browser))
+                                throw error;
+                            setup = setupWindows.FirstOrDefault(w => w.Browser == browser && w.Running);
+                        }
+                    });
+                    while (!browser.Pairs().Any(p => p[0] == from && p[1] == to))
+                    {
+                        CheckSetup();
+                        if (browser.RequestedPair == null && !browser.Connected) throw new DownloadCancelled();
+                        if (setup != null)
+                            lock (browserProcessLock)
+                                if (!setupWindows.Contains(setup)) throw new DownloadCancelled();
+                        Thread.Sleep(150);
+                    }
+                }
+                finally { browser.RequestedPair = null; }
+            }
+            OnUi(() => SelectExternal(browser.Engine));
+            return browser.Name + " " + from + " → " + to + (ja ? " 準備完了" : " ready");
+        }
+
+        void OpenBrowserTranslation()
+        {
+            if (Server == null) Start();
+            if (Server == null) return; // Start() already displays the reason.
+            var browser = SetupBrowser;
+            if (BrowserNeedsSetup) browserChosenForSetup = true;
+            LaunchSetup(browser);
+        }
+
+        bool LaunchSetup(BrowserTranslation browser)
+        {
+            var previous = browser.DesktopEnabled;
+            browser.DesktopEnabled = true;
+            var url = BrowserPageUrl(browser, Server.Port);
+            bool launched;
+            // 裏のブラウザーを止めてから準備用のウィンドウを開くまで、ほかの依頼が裏のブラウザーを起動し直さないようにする。
+            lock (browserProcessLock)
+            {
+                StopBrowserBackground(browser);
+                launched = LaunchBrowserTranslation(browser, url);
+            }
+            if (launched)
+                Output.Text = I18n.Tr("browser.setup_help", ("name", browser.Name)).Replace("\n", "\r\n");
+            else
+            {
+                browser.DesktopEnabled = previous;
+                Output.Text = I18n.Tr(BrowserInstalled(browser) ? "browser.open_failed" : "browser.not_installed",
+                    ("name", browser.Name), ("product", browser.Product)).Replace("\n", "\r\n");
+            }
+            return launched;
+        }
 
         /// <summary>フォルダーをエクスプローラーで開く（QDesktopServices.openUrl と同じ）。</summary>
         public static bool OpenFolder(string folder) => Directory.Exists(folder) && OpenUrl(folder);
@@ -311,6 +740,12 @@ namespace TinyHonyakuRouter.Gui
                     }
                     // 保存に失敗しても、すぐに使う（そのときはこの起動の間だけ）
                     I18n.SetLanguage(I18n.Resolve(choice));
+                    // 画面の色はダイアログで選んだときに反映済み。ここでは保存だけする
+                    try { Settings.SaveTheme(dialog.ThemeModeChoice, dialog.AccentChoice); }
+                    catch (Exception error) when (error is IOException || error is UnauthorizedAccessException)
+                    {
+                        Output.Text = I18n.Tr("settings.theme_save_failed", ("error", error.Message));
+                    }
                     hotkey = dialog.Hotkey;
                     if (Hotkeys.Parse(hotkey.Key) == null) hotkey.Key = current.Key;  // 空の欄でオフにした：前のキーを残す
                     try { Hotkeys.Save(hotkey.Enabled, hotkey.Key); }
@@ -569,20 +1004,43 @@ namespace TinyHonyakuRouter.Gui
             Tray.Text = text.Length > 63 ? text.Substring(0, 63) : text;  // NotifyIcon は 63 文字まで
         }
 
+        bool BrowserNeedsSetup => SelectedBrowser != null && Model.Items.Count == 0;
+
         public void ControlsState()
         {
             var running = Server != null;
             Toggle.Text = running ? I18n.Tr("button.stop") : I18n.Tr("button.start");
             RefreshButton.Enabled = running && !Busy;
+            UpdateSetupEnabled();
             ManageModels.Enabled = !Busy;
+            CacheList.Enabled = !Busy;
             // 使えるエンジンが無くても押せる：依頼が 409 になり、ダウンロードを勧める
-            Translate.Enabled = running && !Busy;
+            Translate.Enabled = running && !Busy && !BrowserNeedsSetup;
             foreach (var field in new[] { Engine, Model, Pair }) field.Enabled = running && !Busy && field.Items.Count > 0;
+        }
+
+        internal string OpenModelManager(BrowserTranslation browser)
+        {
+            if (!BrowserInstalled(browser)) return browser.Product + " が見つかりません。インストールしてください。";
+            // EnsureReady から応答までの間は専用プロファイルを切り替えない。
+            if (!Monitor.TryEnter(browser)) return "翻訳中です。翻訳が完了してから再度押してください。";
+            try
+            {
+                lock (browserProcessLock)
+                {
+                    StopBrowserBackground(browser);
+                    var existing = setupWindows.FirstOrDefault(w => w.Browser == browser && w.Running);
+                    if (!(existing != null ? existing.OpenManager() : OpenBrowserWindow(browser, browser.Engine + "://on-device-translation-internals")))
+                        return browser.Name + " のモデル管理を開けません。ブラウザーの更新と専用プロファイルの使用状況を確認してください。";
+                }
+                return browser.Name + " の翻訳専用画面です。管理画面が表示されない場合は非対応の可能性があります。ブラウザーを更新してください。";
+            }
+            finally { Monitor.Exit(browser); }
         }
 
         void ShowModelStorage()
         {
-            using (var dialog = new ModelStorageDialog(Downloads))
+            using (var dialog = new ModelStorageDialog(Downloads, OpenModelManager))
             {
                 dialog.ShowDialog(this);
                 if (dialog.DeleteAttempted && Server != null) Request("/engines");
@@ -600,6 +1058,13 @@ namespace TinyHonyakuRouter.Gui
             try
             {
                 Server = new HttpApi(port);
+                BrowserTranslation.BrowserSupported = b => BrowserInstalled(b);
+                ModelDownload.PrepareBrowser = PrepareBrowser;
+                ClientDownload.BrowserSetup = AcquireBrowser;
+                ModelDownload.PrepareLibre = PrepareLibre;
+                var browserPort = Server.Port;
+                foreach (var browser in BrowserTranslation.All)
+                    browser.StartBackground = () => StartBrowserBackground(browser, browserPort);
                 Log.Write($"listening on http://127.0.0.1:{Server.Port}/ (settings: {AppEnv.SettingsFile})");
             }
             catch (SocketException error)
@@ -621,9 +1086,25 @@ namespace TinyHonyakuRouter.Gui
 
         void StopServer()
         {
-            if (Server == null) return;
-            Server.Dispose();
-            Server = null;
+            if (Server == null) { StopBrowsers(); return; }
+            BrowserTranslation.BrowserSupported = null;
+            ModelDownload.PrepareBrowser = null;
+            ClientDownload.BrowserSetup = null;
+            ModelDownload.PrepareLibre = null;
+            foreach (var browser in BrowserTranslation.All) browser.StartBackground = null;
+            lock (browserProcessLock) browsersStopping = true;
+            try
+            {
+                StopBrowsers();
+                Server.Dispose();
+                Server = null;
+            }
+            finally { lock (browserProcessLock) browsersStopping = false; }
+            foreach (var browser in BrowserTranslation.All)
+            {
+                browser.DesktopEnabled = false;
+                browser.Disconnect();
+            }
             Log.Write("stopped listening");
         }
 
@@ -707,6 +1188,26 @@ namespace TinyHonyakuRouter.Gui
                 Output.Text = I18n.Tr("cache.save_failed", ("error", error.Message));
             }
             ShowCacheUsage();  // 新しい上限をすぐに。削ったら（あれば）測り直す
+        }
+
+        void BrowseCache()
+        {
+            using (var dialog = new CacheDialog())
+            {
+                if (dialog.ShowDialog(this) == DialogResult.OK) ApplyCache(dialog.Chosen);
+            }
+        }
+
+        internal void ApplyCache(TranslationCache.Entry entry)
+        {
+            // 今のモデルにない方向も、モデルを切り替えるまで選べるようにする。
+            var index = Pair.FindStringExact(entry.Direction);
+            if (index < 0)
+                index = Pair.Items.Add(new Item { Text = entry.Direction, Data = new[] { entry.Source, entry.Target } });
+            Pair.SelectedIndex = index;
+            Source.Text = CacheDialog.Lines(entry.Text);
+            Output.Text = CacheDialog.Lines(entry.Translation);
+            ControlsState();
         }
 
         void ClearCache()
@@ -824,7 +1325,8 @@ namespace TinyHonyakuRouter.Gui
             try
             {
                 (source, detected) = RequestSource(request);
-                offers = DownloadOffers(request);
+                offers = ModelDownload.ExternalOffers(source, request.Get("target") as string,
+                    request.Get("engine") as string, request.Get("text") as string);
             }
             catch (Exception) { return null; }
             if (offers.Count == 0)
@@ -975,12 +1477,15 @@ namespace TinyHonyakuRouter.Gui
             Busy = false;
             if (error.Length > 0)
             {
-                Output.Text = error;
+                var reason = data?.Get("error") as string;
+                var screen = ScreenError.Text(reason);
+                Output.Text = path == "/translate" && error.StartsWith("HTTP 409") && SelectedBrowser != null ? SetupInstruction()
+                    : screen != reason ? screen.Replace("\n", "\r\n") : error;
                 if (path == "/engines") PendingRetry = null;  // 一覧が戻らなかった：後で訳さない
                 if (data != null && data.Get("_offers") is List<DownloadOffer> offers && offers.Count > 0)
                 {
                     var payload = (JsonObject)data["_payload"];
-                    OfferDownload(offers, data.Get("error") as string, () => QueueRetry(payload));
+                    OfferDownload(offers, screen, () => QueueRetry(payload));
                 }
             }
             else if (path == "/translate")
@@ -994,7 +1499,6 @@ namespace TinyHonyakuRouter.Gui
                 // 後で使えるようになったときも、一覧の取り直しで戻る
                 var saved = Settings.LoadDefault();
                 catalog = data.Get("engines") as JsonObject ?? new JsonObject();
-                var problems = new List<string>();
                 listing = true;
                 try
                 {
@@ -1003,12 +1507,14 @@ namespace TinyHonyakuRouter.Gui
                     {
                         var items = (pair.Value as List<object> ?? new List<object>()).OfType<JsonObject>().ToList();
                         if (items.Any(item => item.Get("available") is bool ok && ok)) Engine.Items.Add(pair.Key);
-                        problems.AddRange(items.Where(item => !(item.Get("available") is bool ok && ok))
-                                               .Select(item => $"{pair.Key} / {Py.Str(item.Get("model"))} · {Py.Str(item.Get("error"))}"));
                     }
+                    // 導入済みのブラウザーは、準備前でも選べるようにする（選ぶと準備用のウィンドウを開く）。
+                    foreach (var browser in BrowserTranslation.All)
+                        if (!Engine.Items.Contains(browser.Engine) && BrowserInstalled(browser))
+                            Engine.Items.Add(browser.Engine);
                     if (Engine.Items.Count > 0) Engine.SelectedIndex = 0;
                     else Models();
-                    if (saved is var (savedEngine, savedModel) && Engine.Items.Contains(savedEngine))
+                    if (BrowserTranslation.For(previous.Item1) == null && !libreChosenForSetup && saved is var (savedEngine, savedModel) && Engine.Items.Contains(savedEngine))
                         previous = (savedEngine, savedModel, previous.Item1 == savedEngine && previous.Item2 == savedModel ? previous.Item3 : "");
                     Select(Engine, previous.Item1);
                     Select(Model, previous.Item2);
@@ -1016,7 +1522,20 @@ namespace TinyHonyakuRouter.Gui
                 }
                 finally { listing = false; }
                 Engines.Selection = SelectedEngine();
-                Output.Text = string.Join("\r\n", problems);
+                UpdateSetupButton();
+                // 使えないエンジンの理由は出さない（翻訳していないのに、選んでいないエンジンのエラーが出るため）。1つも使えないときだけ案内する
+                Output.Text = BrowserNeedsSetup ? SetupInstruction()
+                    : Engine.Items.Count == 0 ? I18n.Tr("engine.none").Replace("\n", "\r\n") : "";
+                if (libreChosenForSetup)
+                {
+                    libreChosenForSetup = false;
+                    if (Equals(Engine.SelectedItem, LibreTranslation.Engine)) SaveSelection();
+                }
+                if (browserChosenForSetup && SelectedBrowser != null && !BrowserNeedsSetup)
+                {
+                    browserChosenForSetup = false;
+                    SaveSelection();
+                }
                 if (PendingRetry != null)
                 {
                     var payload = PendingRetry;
@@ -1053,8 +1572,10 @@ namespace TinyHonyakuRouter.Gui
         {
             if (disposing)
             {
+                foreach (var pair in browserReadyListeners) pair.Key.ReadyChanged -= pair.Value;
                 Engines.Selection = null;  // 閉じた画面の選択を、後の依頼に残さない
                 tips.Dispose();
+                browserTimer.Dispose();
                 cacheTimer.Dispose();
                 updateTimer.Dispose();
                 Tray.Dispose();

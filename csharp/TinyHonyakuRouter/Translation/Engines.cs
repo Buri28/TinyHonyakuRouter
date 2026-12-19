@@ -44,6 +44,9 @@ namespace TinyHonyakuRouter.Translation
                 case "builtin": return (source == "en" && target == "ja") || (target == "en" && BergamotLanguage(source));
                 case MtranEngine:
                 case "ollama": return (source == "en" && target == "ja") || (source == "ja" && target == "en");
+                case "chrome":
+                case "edge": return BrowserTranslation.For(engine) is var browser && browser.Enabled && browser.Supports(source, target);
+                case LibreTranslation.Engine: return true;
                 case "ctranslate2": return OpusModels.All.Any(m => m.Source == source && m.Target == target);
                 default: return false;
             }
@@ -67,6 +70,11 @@ namespace TinyHonyakuRouter.Translation
             }
             else if (e == "ctranslate2") pairs.AddRange(OpusModels.All.Where(spec => spec.Name == m).Select(spec => (spec.Source, spec.Target)));
             else if ((e == MtranEngine && m == MtranModel) || (e == "ollama" && m == OllamaModel)) pairs.AddRange(new[] { ("en", "ja"), ("ja", "en") });
+            else if (m == "default" && (BrowserTranslation.For(e) != null || e == LibreTranslation.Engine))
+            {
+                try { pairs.AddRange((BrowserTranslation.For(e)?.OfferedPairs() ?? LibreTranslation.Pairs()).Select(p => (p[0], p[1]))); }
+                catch (Exception error) when (!(error is OutOfMemoryException)) { }
+            }
             return pairs;
         }
 
@@ -193,6 +201,14 @@ namespace TinyHonyakuRouter.Translation
             return new List<JsonObject> { Entry(MtranModel, pairs.Count > 0, pairs.Count > 0 ? pairs : MtranPairs.ToList(), reason) };
         }
 
+        static List<JsonObject> LocalEntries(Func<List<string[]>> check, string unavailable)
+        {
+            List<string[]> pairs;
+            try { pairs = check(); }
+            catch (Exception error) when (!(error is OutOfMemoryException)) { pairs = new List<string[]>(); }
+            return new List<JsonObject> { Entry("default", pairs.Count > 0, pairs, pairs.Count > 0 ? null : unavailable) };
+        }
+
         // キーの順が /engines の応答の順。
         static readonly (string Name, Func<List<JsonObject>> Check)[] CatalogEntries =
         {
@@ -205,6 +221,23 @@ namespace TinyHonyakuRouter.Translation
             var result = new JsonObject();
             foreach (var (name, check) in CatalogEntries)
                 if (engines == null || engines.Contains(name)) result[name] = check();
+            if ((engines == null || engines.Contains(LibreTranslation.Engine)) && LibreTranslation.CanProbe())
+            {
+                var entries = LocalEntries(LibreTranslation.Pairs, "Start LibreTranslate and check its local URL and models.");
+                if (LibreTranslation.Configured || Equals(entries[0].Get("available"), true))
+                    result[LibreTranslation.Engine] = entries;
+            }
+            foreach (var browser in BrowserTranslation.All)
+                if (browser.Enabled && (engines == null || engines.Contains(browser.Engine)))
+                    result[browser.Engine] = LocalEntries(browser.OfferedPairs, $"Open {browser.Page} in {browser.Product} and prepare a language pair.");
+            return result;
+        }
+
+        /// <summary>ブラウザー内蔵翻訳の状態（導入・版・準備した方向）。</summary>
+        public static JsonObject Browsers()
+        {
+            var result = new JsonObject();
+            foreach (var browser in BrowserTranslation.All) result[browser.Engine] = browser.Status();
             return result;
         }
 
@@ -271,7 +304,7 @@ namespace TinyHonyakuRouter.Translation
 
         /// <summary>エンジンを呼ぶ。(HTTP の状態コード, 応答の項目)。termPrefix は Ollama に目印を写すよう頼むときの目印の頭。</summary>
         public static (int Status, JsonObject Fields) Run(object engine, object model, string source, string target,
-                                                          string text, string termPrefix = null)
+                                                          string text, string termPrefix = null, bool useCache = true)
         {
             if (Equals(engine, "ctranslate2"))
             {
@@ -343,6 +376,33 @@ namespace TinyHonyakuRouter.Translation
                     return Fail(422, "MTranServer supports en to ja and ja to en");
                 return Mtran.Translate(source, target, text, engine, model);
             }
+            if (BrowserTranslation.For(engine) != null || Equals(engine, LibreTranslation.Engine))
+            {
+                if (!Equals(model, "default")) return Fail(422, "Unsupported engine or model");
+                var browser = BrowserTranslation.For(engine);
+                if (browser != null && !browser.Enabled)
+                    return Fail(409, browser.Executable() == null ? $"{browser.Product} is not installed."
+                        : "The local translation engine is not enabled");
+                try
+                {
+                    if (browser != null)
+                    {
+                        lock (browser)
+                        {
+                            if (!browser.EnsureReady(source, target))
+                                return Fail(409, $"{browser.Name} translation is not ready. Open {browser.Name} translation setup and prepare this direction.");
+                            return Success(browser.Translate(source, target, text), engine, model, source);
+                        }
+                    }
+                    if (!LibreTranslation.Pairs().Any(p => p[0] == source && p[1] == target))
+                        return Fail(409, "The local translation engine is not ready for this language pair");
+                    return Success(LibreTranslation.Translate(source, target, text, useCache), engine, model, source);
+                }
+                catch (Exception error) when (!(error is OutOfMemoryException))
+                {
+                    return Fail(502, error is InvalidOperationException ? error.Message : "Local translation engine is unavailable");
+                }
+            }
             if (!Equals(engine, "ollama") || !Equals(model, OllamaModel)) return Fail(422, "Unsupported engine or model");
             if (!new[] { source, target }.OrderBy(x => x).SequenceEqual(new[] { "en", "ja" }))
                 return Fail(422, "Ollama translategemma:4b is used for en to ja and ja to en");
@@ -384,9 +444,11 @@ namespace TinyHonyakuRouter.Translation
             }
         }
 
-        /// <summary>cache_model：ctranslate2 のモデル名には model.bin の sha256 の先頭 12 文字と OUTPUT_VERSION を付ける。</summary>
+        /// <summary>cache_model：chrome のモデル名には @lines1、ctranslate2 のモデル名には model.bin の sha256 の先頭 12 文字と OUTPUT_VERSION を付ける。</summary>
         public static object CacheModel(object engine, object model)
         {
+            // Chrome は行ごとに訳すよう直す前、2行目以降を落とした訳をキャッシュしていたので、キーを分ける。
+            if (Equals(engine, "chrome")) return model + "@lines1";
             var spec = Equals(engine, "ctranslate2") ? All.FirstOrDefault(m => Equals(m.Name, model)) : null;
             return spec == null ? model : $"{spec.Name}@{spec.ModelBinSha256.Substring(0, 12)}.{OutputVersion}";
         }

@@ -1,0 +1,13 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>TinyHonyakuRouter {{name}} 翻訳</title><script defer src="{{page}}.js"></script></head>
+<body><h1>{{name}} 内蔵翻訳</h1>
+<p>翻訳はこの PC 内で行います。取得する方向を選択してください。</p>
+<label>翻訳元 <select id="source"></select></label>
+<label>翻訳先 <select id="target"></select></label>
+<p id="state" role="status">利用状況を確認中…</p>
+<button id="prepare" disabled>取得</button>
+<button id="refresh">再確認</button>
+<p id="status" role="status"></p>
+<details><summary>翻訳方向ごとの状態</summary><ul id="list"></ul></details>
+</body></html>

@@ -622,7 +622,7 @@ namespace TinyHonyakuRouter.Core
             }
         }
 
-        static void Retry(Action action)
+        internal static void Retry(Action action)
         {
             var deadline = DateTime.UtcNow + BusyWait;
             while (true)

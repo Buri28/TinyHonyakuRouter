@@ -136,6 +136,410 @@ namespace TinyHonyakuRouter.Tests
             }
         }
 
+        public static void BrowserModelManagerReportsMissingBrowserWithoutStartingServer()
+        {
+            using (var scope = new GuiScope())
+            {
+                var window = scope.Own(new MainWindow(0));
+                window.BrowserInstalled = browser => false;
+                foreach (var browser in BrowserTranslation.All)
+                {
+                    var message = window.OpenModelManager(browser);
+                    Check.True(message.Contains(browser.Name) && message.Contains("インストール"), message);
+                }
+            }
+        }
+
+        public static void ExternalLibreStatsMissing() => ExternalLibre(false, false);
+        public static void ExternalLibreMapMemoMissing() => ExternalLibre(true, false);
+        public static void ExternalLibreStatsReady() => ExternalLibre(false, true);
+        public static void ExternalLibreMapMemoReady() => ExternalLibre(true, true);
+
+        static void ExternalLibre(bool mod, bool ready)
+        {
+            using (var scope = new GuiScope())
+            using (var server = new MockServer((method, path, body, stream) => {
+                if (path == "/languages") MockServer.Reply(stream, 200, new List<object> {
+                    new JsonObject { ["code"] = "en", ["targets"] = new List<object> { "ja" } } });
+                else MockServer.Reply(stream, 200, new JsonObject { ["translatedText"] = "素敵な曲です。" });
+            }))
+            {
+                ClientDownload.Reset();
+                var window = scope.Own(new MainWindow(0));
+                window.BrowserInstalled = b => false;
+                window.Show();
+                window.Start();
+                Pump(() => !window.Busy);
+                const string url = "TINYHONYAKUROUTER_LIBRETRANSLATE_URL";
+                Environment.SetEnvironmentVariable(url, "http://example.org");
+                Check.Equal(0, ModelDownload.ExternalOffers("en", "ja", LibreTranslation.Engine).Count);
+                Environment.SetEnvironmentVariable(url, ready ? $"http://127.0.0.1:{server.Port}" : null);
+                if (!ready)
+                {
+                    var root = Path.Combine(AppEnv.SettingsDir, "libretranslate");
+                    Directory.CreateDirectory(Path.Combine(root, "rt"));
+                    File.WriteAllText(Path.Combine(root, ".owner"), "TinyHonyakuRouter-LibreTranslate-1");
+                    foreach (var file in new[] { "rt/python.exe", "libre.py", ".files" })
+                        File.WriteAllText(Path.Combine(root, file), "");
+                    Check.Equal(0, ModelDownload.ExternalOffers("fr", "ja", LibreTranslation.Engine).Count);
+                    Check.Throws<ArgumentException>(() => ModelDownload.OfferById("builtin+libre:en:ja"), "combined");
+                }
+                var port = window.Server.Port;
+                var headers = mod ? ModHeader : null;
+                const string id = "libre:en:ja";
+                var request = new JsonObject { ["source"] = "auto", ["target"] = "ja", ["text"] = "This is a beautiful song." };
+                var response = System.Threading.Tasks.Task.Run(() => Call(port, "POST", "/translate", request, headers));
+                if (mod)
+                {
+                    Pump(() => response.IsCompleted);
+                    Check.Equal(409, response.Result.Status);
+                    var offer = ((List<object>)response.Result.Fields["downloads"]).Cast<JsonObject>().Single(o => Equals(o["id"], id));
+                    Check.True(((string)offer["model"]).Contains(ready ? "(ready)" : "setup required"), "state");
+                    Check.Equal(202, Call(port, "POST", "/download", new JsonObject { ["id"] = id }, headers).Status);
+                }
+                else
+                {
+                    DownloadConfirmDialog Prompt() => Application.OpenForms.OfType<DownloadConfirmDialog>().FirstOrDefault();
+                    Pump(() => Prompt() != null);
+                    var dialog = Prompt();
+                    dialog.Choices.Single(c => c.Text.StartsWith("libretranslate /")).PerformClick();
+                    Check.True(dialog.Chosen().Model.Contains(ready ? "準備済み" : "モデル未準備"), "state");
+                    dialog.Download.PerformClick();
+                }
+                if (!ready && !mod)
+                {
+                    LibreDialog Setup() => Application.OpenForms.OfType<LibreDialog>().FirstOrDefault();
+                    Pump(() => Setup() != null);
+                    Check.True(Setup().Text.Contains("en-ja"), "setup direction");
+                    Setup().Close();
+                }
+                if (mod)
+                {
+                    Pump(() => !ClientDownload.Active);
+                    Check.Equal(ready ? "ok" : "failed", ClientDownload.State()["state"]);
+                    Check.True(!Application.OpenForms.OfType<LibreDialog>().Any(), "no settings dialog");
+                    request["engine"] = LibreTranslation.Engine;
+                    request["model"] = "default";
+                    if (ready) response = System.Threading.Tasks.Task.Run(() => Call(port, "POST", "/translate", request, headers));
+                }
+                Pump(() => response.IsCompleted);
+                Check.Equal(ready ? 200 : 409, response.Result.Status, Json.Serialize(response.Result.Fields, false));
+                if (ready) Check.Equal("libretranslate", response.Result.Fields["engine"]);
+            }
+        }
+
+        public static void LiveVrModels()
+        {
+            var engine = Environment.GetEnvironmentVariable("LIVE_VR_ENGINE");
+            if (engine != "edge" && engine != "chrome" && engine != "libretranslate") return;
+            // Keep the OS user profile variable intact for Chromium. All Router paths remain isolated.
+            Environment.SetEnvironmentVariable("USERPROFILE", Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            using (var scope = new GuiScope())
+            {
+                ClientDownload.Reset();
+                var window = scope.Own(new MainWindow(0));
+                window.Show();
+                window.Start();
+                Pump(() => !window.Busy);
+                var browser = BrowserTranslation.For(engine);
+                if (browser == null) LibreRuntime.Install();
+                else Check.True(!Directory.Exists(BrowserProcess.ProfileFolder(browser)), "fresh profile");
+                var id = browser == null ? "libre:en:ja" : $"browser:{engine}:en:ja";
+                var port = window.Server.Port;
+                Console.WriteLine("offer " + ModelDownload.OfferById(id).Model);
+                Check.Equal(202, Call(port, "POST", "/download", new JsonObject { ["id"] = id }, ModHeader).Status);
+                Pump(() => !ClientDownload.Active || (long)ClientDownload.State()["done"] > 0 ||
+                    (browser != null && browser.Acquisition != null), 90);
+                ClientDownload.Cancel();
+                Pump(() => !ClientDownload.Active, 90);
+                Check.Equal("stopped", ClientDownload.State()["state"], "cancel");
+                Console.WriteLine("cancelled: " + id);
+                Check.Equal(202, Call(port, "POST", "/download", new JsonObject { ["id"] = id }, ModHeader).Status);
+                string last = "";
+                Pump(() => {
+                    var s = Json.Serialize(ClientDownload.State(), false) + Json.Serialize(browser?.Acquisition, false);
+                    if (s != last) Console.WriteLine(last = s);
+                    Check.True(!Application.OpenForms.OfType<LibreDialog>().Any(), "no dialog");
+                    return !ClientDownload.Active;
+                }, 245);
+                if (engine == "edge" && !Equals("ok", ClientDownload.State()["state"]))
+                {
+                    Check.Equal("failed", ClientDownload.State()["state"]);
+                    Check.True(((string)ClientDownload.State()["message"]).Contains("could not create a translator"), "specific fallback");
+                    Console.WriteLine("Edge fallback, no translation");
+                    return;
+                }
+                Check.Equal("ok", ClientDownload.State()["state"]);
+                Console.WriteLine(ModelDownload.OfferById(id).Model);
+                var request = new JsonObject { ["source"] = "auto", ["target"] = "ja", ["text"] = "This is a beautiful song.", ["engine"] = engine, ["model"] = "default" };
+                var response = System.Threading.Tasks.Task.Run(() => Call(port, "POST", "/translate", request, ModHeader));
+                Pump(() => response.IsCompleted, 100);
+                Console.WriteLine(Json.Serialize(response.Result.Fields, false));
+                Check.Equal(200, response.Result.Status);
+                if (browser == null) LibreRuntime.Stop();
+            }
+        }
+
+        public static void ExternalBrowserStatsChrome() => ExternalBrowser(BrowserTranslation.Chrome, false);
+        public static void ExternalBrowserStatsEdge() => ExternalBrowser(BrowserTranslation.Edge, false);
+        public static void ExternalBrowserMapMemoChrome() => ExternalBrowser(BrowserTranslation.Chrome, true);
+        public static void ExternalBrowserMapMemoEdge() => ExternalBrowser(BrowserTranslation.Edge, true);
+
+        static void ExternalBrowser(BrowserTranslation browser, bool mod)
+        {
+            using (var scope = new GuiScope())
+            {
+                ClientDownload.Reset();
+                var window = scope.Own(new MainWindow(0));
+                window.BrowserInstalled = b => b == browser;
+                Check.True(!browser.VersionSupportsApi(null) && !browser.VersionSupportsApi("120.0"), "missing or old");
+                Check.True(browser.VersionSupportsApi("159.0"), "supported version");
+                var launches = 0;
+                window.LaunchBrowserTranslation = (b, url) => { launches++; return b == browser; };
+                window.Show();
+                window.Start();
+                Pump(() => !window.Busy);
+                var port = window.Server.Port;
+                var id = "browser:" + browser.Engine + ":en:ja";
+                var blocked = new JsonObject { ["worker"] = Guid.NewGuid().ToString("N"),
+                    ["unavailable"] = new List<object> { "en-ja" } };
+                browser.Poll(blocked);
+                Check.Equal(0, ModelDownload.ExternalOffers("en", "ja", browser.Engine).Count, "API rejected pair");
+                browser.Disconnect();
+                var poll = new JsonObject { ["worker"] = Guid.NewGuid().ToString("N"), ["recordSetup"] = true };
+                var headers = mod ? ModHeader : null;
+                var request = new JsonObject { ["source"] = "auto", ["target"] = "ja", ["text"] = "This is a beautiful song." };
+                var response = System.Threading.Tasks.Task.Run(() => Call(port, "POST", "/translate", request, headers));
+                if (mod)
+                {
+                    Pump(() => response.IsCompleted);
+                    Check.Equal(409, response.Result.Status, "missing");
+                    var offer = ((List<object>)response.Result.Fields["downloads"]).Cast<JsonObject>()
+                        .Single(o => ((string)o["id"]).StartsWith("browser:"));
+                    Check.Equal(id, offer["id"], "installed only");
+                    Check.Equal(true, offer["background"]);
+                    ClientDownload.BrowserSetup = (b, from, to, progress, cancel) => {
+                        Check.Equal(browser, b);
+                        Check.Equal("en-ja", from + "-" + to);
+                        poll["pairs"] = new List<object> { "en-ja" };
+                        b.Poll(poll);
+                    };
+                    Check.True(((string)offer["model"]).Contains("setup required"), "setup label");
+                    Check.Equal(202, Call(port, "POST", "/download", new JsonObject { ["id"] = id }, headers).Status, "start");
+                }
+                else
+                {
+                    DownloadConfirmDialog Dialog() => Application.OpenForms.OfType<DownloadConfirmDialog>().FirstOrDefault();
+                    Pump(() => Dialog() != null);
+                    var dialog = Dialog();
+                    var choice = dialog.Choices.Single(c => c.Text.Contains("モデル未準備"));
+                    choice.PerformClick();
+                    Check.Equal(browser.Engine, dialog.Fields["download.engine"].Text, "selected details");
+                    Check.Equal(id, dialog.Chosen().Id, "installed only");
+                    dialog.Download.PerformClick();
+                }
+                if (!mod)
+                {
+                    Pump(() => launches == 1);
+                    Check.Equal("en-ja", string.Join("-", (string[])browser.Poll(poll)["setup"]), "setup direction");
+                    poll["pairs"] = new List<object> { "en-ja" };
+                    browser.Poll(poll);
+                }
+                else
+                {
+                    Pump(() => !ClientDownload.Active);
+                    request["engine"] = browser.Engine;
+                    request["model"] = "default";
+                }
+                Check.True(ModelDownload.OfferById(id).Model.Contains("準備済み"), "prepared offer");
+                if (mod)
+                {
+                    Pump(() => (string)ClientDownload.State()["state"] == "ok");
+                    response = System.Threading.Tasks.Task.Run(() => Call(port, "POST", "/translate", request, headers));
+                }
+                for (var i = 0; i < 2; i++)
+                {
+                    Pump(() => {
+                        var job = browser.Poll(poll);
+                        if (job.ContainsKey("id"))
+                        {
+                            poll["job"] = job["id"];
+                            poll["answer"] = "素敵な曲です。";
+                            browser.Poll(poll);
+                        }
+                        return response.IsCompleted;
+                    });
+                    Check.Equal(200, response.Result.Status, Json.Serialize(response.Result.Fields, false));
+                    Check.Equal(browser.Engine, response.Result.Fields["engine"], "selected browser");
+                    Check.Equal(mod ? 0 : 1, launches, "no second setup");
+                    if (i == 0)
+                    {
+                        request["text"] = "This song is great.";
+                        response = System.Threading.Tasks.Task.Run(() => Call(port, "POST", "/translate", request, headers));
+                    }
+                }
+            }
+        }
+
+        public static void InstalledChromeIsListedBeforeSetupWithoutChangingDefault()
+        {
+            using (var scope = new GuiScope())
+            {
+                var window = scope.Own(new MainWindow(0));
+                window.BrowserInstalled = browser => browser == BrowserTranslation.Chrome;
+                window.Output.Text = "";
+                Settings.SaveDefault("builtin", "bergamot-en-ja");
+                JsonObject data = new JsonObject { ["engines"] = new JsonObject
+                {
+                    ["builtin"] = new List<object> { new JsonObject { ["available"] = true,
+                        ["model"] = "bergamot-en-ja", ["pairs"] = new List<object> { new List<object> { "en", "ja" } } } },
+                } };
+                window.Completed(window.Generation, "/engines", data, "");
+                Check.True(window.Engine.Items.Contains("chrome"), "installed Chrome is offered before setup");
+                Check.True(!window.Engine.Items.Contains("edge"), "Edge absent when not installed");
+                Check.Equal("builtin", window.Engine.SelectedItem, "existing default retained");
+                Check.Equal("Chrome を開く", window.BrowserSetupButton.Text, "installed browser label");
+                Check.True(!window.BrowserSetupButton.Enabled, "builtin cannot open Chrome");
+                window.Engine.SelectedItem = "chrome";
+                Check.Equal(I18n.Tr("browser.select_setup", ("name", "Chrome"), ("product", "Google Chrome")).Replace("\n", "\r\n"),
+                    window.Output.Text, "setup instruction is shown");
+                Check.True(window.BrowserSetupButton.Enabled, "Chrome enables setup");
+                window.Engine.SelectedItem = "builtin";
+                Check.True(!window.BrowserSetupButton.Enabled, "switching back disables setup");
+                window.Engine.SelectedItem = "chrome";
+                Check.Equal(0, window.Model.Items.Count, "no model until prepared");
+                Check.Equal("builtin", Settings.LoadDefault().Value.Engine, "unprepared option does not change saved default");
+                window.Completed(window.Generation, "/engines", data, "");
+                Check.Equal("chrome", window.Engine.SelectedItem, "refresh preserves the chosen option");
+                window.BrowserInstalled = browser => false;
+                window.Completed(window.Generation, "/engines", data, "");
+                Check.True(!window.Engine.Items.Contains("chrome"), "Chrome absent when not installed");
+            }
+        }
+
+        public static void InstalledEdgeIsAnIndependentEngine()
+        {
+            using (var scope = new GuiScope())
+            {
+                var window = scope.Own(new MainWindow(0));
+                window.BrowserInstalled = browser => true;
+                // 削除した firefox が保存値に残っていても、エラーにせず一覧の先頭（既定）を選ぶ。
+                Settings.SaveDefault("firefox", "firefox");
+                Check.True(Settings.LoadDefault() == null, "removed firefox default is ignored");
+                JsonObject data = new JsonObject { ["engines"] = new JsonObject
+                {
+                    ["builtin"] = new List<object> { new JsonObject { ["available"] = true,
+                        ["model"] = "bergamot-en-ja", ["pairs"] = new List<object> { new List<object> { "en", "ja" } } } },
+                } };
+                window.Completed(window.Generation, "/engines", data, "");
+                Check.True(window.Engine.Items.Contains("chrome") && window.Engine.Items.Contains("edge"), "both browsers are engines");
+                Check.True(!window.Engine.Items.Contains("firefox"), "firefox is not an engine");
+                Check.Equal("builtin", window.Engine.SelectedItem, "saved firefox falls back to the first engine");
+                Check.True(window.Output.Text.IndexOf("firefox", StringComparison.OrdinalIgnoreCase) < 0, "no firefox message");
+                window.Engine.SelectedItem = "edge";
+                Check.Equal("Edge を開く", window.BrowserSetupButton.Text, "button follows the selected browser");
+                Check.True(window.BrowserSetupButton.Enabled, "Edge can open its own setup");
+                Check.True(window.Output.Text.Contains("Microsoft Edge"), "Edge setup instruction is shown");
+            }
+        }
+
+        public static void ChromeSetupButtonOpensLocalPageWithoutPowerShell()
+        {
+            var before = BrowserTranslation.Chrome.DesktopEnabled;
+            var edgeBefore = BrowserTranslation.Edge.DesktopEnabled;
+            var env = Environment.GetEnvironmentVariable("TINYHONYAKUROUTER_CHROME_TRANSLATION");
+            try
+            {
+                BrowserTranslation.Chrome.DesktopEnabled = false;
+                Environment.SetEnvironmentVariable("TINYHONYAKUROUTER_CHROME_TRANSLATION", null);
+                using (var scope = new GuiScope())
+                {
+                    var window = scope.Own(new MainWindow(0));
+                    window.BrowserInstalled = browser => true;
+                    window.Show();
+                    string opened = null;
+                    BrowserTranslation launched = null;
+                    window.LaunchBrowserTranslation = (browser, url) =>
+                    {
+                        Check.True(browser.Enabled, "bridge is live when the browser opens");
+                        launched = browser;
+                        opened = url;
+                        return true;
+                    };
+                    Check.True(!window.BrowserSetupButton.Enabled, "no selection at startup");
+                    window.Engine.Items.Add("chrome");
+                    window.Engine.SelectedItem = "chrome";
+                    window.BrowserSetupButton.PerformClick();
+                    Check.True(window.Server != null, "button starts the local API if needed");
+                    Check.Equal($"http://127.0.0.1:{window.Server.Port}/chrome-translation", opened, "uses active port");
+                    Check.Equal(I18n.Tr("browser.setup_help", ("name", "Chrome")).Replace("\n", "\r\n"), window.Output.Text, "shows preparation steps");
+                    opened = null;
+                    window.Engine.SelectedIndex = -1;
+                    window.Engine.SelectedItem = "chrome";
+                    Check.Equal($"http://127.0.0.1:{window.Server.Port}/chrome-translation", opened, "selection opens setup automatically");
+                    opened = null;
+                    window.Engine.Items.Add("edge");
+                    window.Engine.SelectedItem = "edge";
+                    Check.Equal($"http://127.0.0.1:{window.Server.Port}/edge-translation", opened, "Edge selection opens the Edge page");
+                    Check.True(launched == BrowserTranslation.Edge, "Edge page is opened in Edge");
+                }
+            }
+            finally
+            {
+                BrowserTranslation.Chrome.DesktopEnabled = before;
+                BrowserTranslation.Edge.DesktopEnabled = edgeBefore;
+                Environment.SetEnvironmentVariable("TINYHONYAKUROUTER_CHROME_TRANSLATION", env);
+            }
+        }
+
+        public static void ChromeBackgroundStartsOnlyForPreparedDirection()
+        {
+            foreach (var browser in BrowserTranslation.All)
+                BackgroundStartsOnlyForPreparedDirection(browser);
+        }
+
+        static void BackgroundStartsOnlyForPreparedDirection(BrowserTranslation browser)
+        {
+            var previous = browser.StartBackground;
+            var enabled = browser.DesktopEnabled;
+            var other = BrowserTranslation.All.First(b => b != browser);
+            try
+            {
+                browser.Disconnect();
+                browser.DesktopEnabled = true;
+                var worker = Guid.NewGuid().ToString("N");
+                browser.Poll(new JsonObject { ["worker"] = worker, ["background"] = true,
+                    ["pairs"] = new List<object> { "en-ja" } });
+                Check.Equal(0, browser.Prepared().Count, "probing does not approve a pair");
+                browser.RememberReady("en", "ja");
+                browser.Disconnect();
+                browser.DesktopEnabled = false;
+                var starts = 0;
+                browser.StartBackground = () =>
+                {
+                    starts++;
+                    browser.Poll(new JsonObject { ["worker"] = worker,
+                        ["pairs"] = new List<object> { "en-ja" } });
+                    return true;
+                };
+                Check.True(browser.Enabled, "saved setup enables the browser after restart");
+                Check.Equal(1, browser.OfferedPairs().Count, "prepared direction appears while idle");
+                Check.Equal(0, starts, "listing does not start the browser");
+                Check.True(!browser.EnsureReady("ja", "en"), "unprepared direction requires visible setup");
+                Check.Equal(0, starts, "unprepared request has no background side effect");
+                Check.True(browser.EnsureReady("en", "ja"), "prepared background worker becomes ready");
+                Check.True(browser.EnsureReady("en", "ja"), "reuse worker");
+                Check.Equal(1, starts, "launch only once");
+                Check.True(!other.Pairs().Any(), "the other browser stays separate");
+            }
+            finally
+            {
+                browser.Disconnect();
+                browser.StartBackground = previous;
+                browser.DesktopEnabled = enabled;
+            }
+        }
+
         static IEnumerable<Control> Descendants(Control parent)
         {
             foreach (Control child in parent.Controls)
@@ -261,7 +665,7 @@ namespace TinyHonyakuRouter.Tests
                 {
                     quick.CopySelection = () => text;
                     quick.FromSelection();
-                    Pump(() => PopupText(quick) == "文字が選ばれていません", what: "no selection");
+                    Pump(() => PopupText(quick) == "文字が選択されていません", what: "no selection");
                     quick.ReadClipboard = () => text;
                     quick.FromClipboard();
                     Pump(() => PopupText(quick) == "クリップボードに文字がありません", what: "empty clipboard");
@@ -536,7 +940,7 @@ namespace TinyHonyakuRouter.Tests
                 // モーダルのダイアログを開いている間に結果を出し、「閉じる」を押す
                 dialog.Shown += (s, e) =>
                 {
-                    Pump(() => PopupText(quick) == "文字が選ばれていません", what: "no selection");
+                    Pump(() => PopupText(quick) == "文字が選択されていません", what: "no selection");
                     Check.Equal(dialog, quick.Popup.Owner, "owner is the modal dialog");
                     quick.Popup.CloseButton.Click += (s2, e2) => clicked++;
                     // 本物のクリックと同じく、ウィンドウのメッセージで押す（モーダルの間に無効なら届かない）
@@ -551,7 +955,7 @@ namespace TinyHonyakuRouter.Tests
                 Check.True(popupClosed, "closed");
                 // モーダルが無ければ持ち主は無い
                 quick.FromSelection();
-                Pump(() => PopupText(quick) == "文字が選ばれていません", what: "again");
+                Pump(() => PopupText(quick) == "文字が選択されていません", what: "again");
                 Check.True(quick.Popup.Owner == null, "no owner");
             }
         }
@@ -570,7 +974,7 @@ namespace TinyHonyakuRouter.Tests
                     dialog.Shown += (s, e) =>
                     {
                         quick.FromSelection();
-                        Pump(() => PopupText(quick) == "文字が選ばれていません", what: "no selection");
+                        Pump(() => PopupText(quick) == "文字が選択されていません", what: "no selection");
                         Check.Equal(dialog, quick.Popup.Owner, "owner is the modal dialog");
                         dialog.Close();
                     };
@@ -581,7 +985,7 @@ namespace TinyHonyakuRouter.Tests
                 Check.True(quick.Popup.Owner == null, "owner released");
                 quick.Popup.Close();
                 quick.FromSelection();
-                Pump(() => quick.Popup.Visible && PopupText(quick) == "文字が選ばれていません", what: "shown again");
+                Pump(() => quick.Popup.Visible && PopupText(quick) == "文字が選択されていません", what: "shown again");
                 quick.Popup.Close();
             }
         }
@@ -596,7 +1000,7 @@ namespace TinyHonyakuRouter.Tests
                 var quick = new QuickTranslator(Invoker(scope));
                 quick.ReadClipboard = () => throw new IOException(I18n.Tr("quick.clipboard_busy"));
                 quick.FromClipboard();
-                Pump(() => PopupText(quick) == "ほかのアプリがクリップボードを使用中です。少し待ってからやり直してください。", what: "busy");
+                Pump(() => PopupText(quick) == "ほかのアプリがクリップボードを使用中です。しばらく待ってから再試行してください。", what: "busy");
                 scope.Own(quick.Popup);
             }
         }
@@ -667,7 +1071,7 @@ namespace TinyHonyakuRouter.Tests
                 Check.Equal("ホットキー:Ctrl+Alt+T (登録できませんでした。エラー 1409)", window.HotkeyStatus.Text, "status");
                 Check.Equal(1, scope.Notified.Count, "notified once");
                 Check.Equal("ホットキーを登録できませんでした", scope.Notified[0].Title, "notify title");
-                Check.True(scope.Notified[0].Text.Contains("「⚙ 設定」で別のキーにしてください"), scope.Notified[0].Text);
+                Check.True(scope.Notified[0].Text.Contains("「⚙ 設定」で別のキーを指定してください"), scope.Notified[0].Text);
                 Check.True(window.Hotkey.Registered == null, "not registered");
                 I18n.SetLanguage("en");
                 window.Retranslate();
@@ -676,7 +1080,7 @@ namespace TinyHonyakuRouter.Tests
                 Check.Equal("Hotkey:Shift+T (this key cannot be used)", window.HotkeyStatus.Text, "en invalid");
                 I18n.SetLanguage("ja");
                 window.Retranslate();
-                Check.Equal("ホットキー:Shift+T (使えないキーです)", window.HotkeyStatus.Text, "invalid");
+                Check.Equal("ホットキー:Shift+T (使用できないキーです)", window.HotkeyStatus.Text, "invalid");
             }
         }
 
@@ -690,9 +1094,9 @@ namespace TinyHonyakuRouter.Tests
                 var window = Window(scope);
                 Check.Equal("Ctrl+Alt+T", window.Hotkey.Registered, "registered");
                 Check.Equal($"on {Hotkeys.ModControl | Hotkeys.ModAlt} {(int)'T'} True", calls[0], "register call");
-                Check.Equal("ホットキー:Ctrl+Alt+T (選んだ文字を翻訳)", window.HotkeyStatus.Text, "status");
+                Check.Equal("ホットキー:Ctrl+Alt+T (選択した文字を翻訳)", window.HotkeyStatus.Text, "status");
                 window.ApplyHotkey((true, "Meta+Shift+F2"));
-                Check.Equal("ホットキー:Shift+Win+F2 (選んだ文字を翻訳)", window.HotkeyStatus.Text, "changed in Settings");
+                Check.Equal("ホットキー:Shift+Win+F2 (選択した文字を翻訳)", window.HotkeyStatus.Text, "changed in Settings");
                 window.ApplyHotkey((false, "Ctrl+Alt+T"));
                 Check.Equal("off True", calls.Last(), "unregistered on the window");
                 Check.True(window.Hotkey.Registered == null, "none");
@@ -769,7 +1173,7 @@ namespace TinyHonyakuRouter.Tests
                 window.Quick.CopySelection = () => { Interlocked.Increment(ref pressed); return ""; };
                 SendMessage(window.Handle, Hotkeys.WmHotkey, (IntPtr)Hotkeys.HotkeyId, IntPtr.Zero);
                 SendMessage(window.Handle, Hotkeys.WmHotkey, (IntPtr)1, IntPtr.Zero);  // ほかの番号は受けない
-                Pump(() => PopupText(window.Quick) == "文字が選ばれていません", what: "translated the selection");
+                Pump(() => PopupText(window.Quick) == "文字が選択されていません", what: "translated the selection");
                 PumpFor(0.1);
                 Check.Equal(1, pressed, "pressed once");
             }

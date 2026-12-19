@@ -112,6 +112,8 @@ namespace TinyHonyakuRouter.Gui.Quick
                     if (prefer != null)
                     {
                         var source = Language.Detect(text);
+                        if (source == "zh" && BrowserTranslation.For(prefer.Value.Engine) != null)
+                            source = Language.ChineseVariant(text);
                         var chosen = source != target ? Choose(source, target, prefer) : null;
                         if (chosen != null)
                         {
@@ -134,7 +136,7 @@ namespace TinyHonyakuRouter.Gui.Quick
                 Emit(generation, new Payload { Anchor = anchor, Result = result });
                 return;
             }
-            var payload = new Payload { Anchor = anchor, Error = fields.Get("error") as string is string e && e.Length > 0 ? e : $"HTTP {status}" };
+            var payload = new Payload { Anchor = anchor, Error = fields.Get("error") as string is string e && e.Length > 0 ? ScreenError.Text(e) : $"HTTP {status}" };
             if (status == 409 && OfferHandler != null)
             {
                 List<DownloadOffer> offers;

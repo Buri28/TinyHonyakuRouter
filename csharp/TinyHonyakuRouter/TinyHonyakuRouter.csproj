@@ -28,6 +28,7 @@
     <Reference Include="System.IO.Compression.FileSystem" />
     <!-- 埋め込む表（Resources が正本。もとは Python 版から作った。直すときはここを直接直す） -->
     <EmbeddedResource Include="Resources\strings.json" LogicalName="strings.json" />
+    <EmbeddedResource Include="Resources\libre.*" LogicalName="%(Filename)%(Extension)" />
     <EmbeddedResource Include="Resources\japanese_kanji.bin" LogicalName="japanese_kanji.bin" />
     <EmbeddedResource Include="Resources\tables.json" LogicalName="tables.json" />
     <!-- 内蔵翻訳で英語へ訳せる言語の一覧（csharp\tools\update-bergamot-models.ps1 が Mozilla の一覧から作る） -->

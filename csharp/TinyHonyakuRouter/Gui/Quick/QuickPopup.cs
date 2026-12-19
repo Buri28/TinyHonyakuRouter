@@ -61,6 +61,7 @@ namespace TinyHonyakuRouter.Gui.Quick
             column.AutoSize = false;
             Controls.Add(column);
             Body.BackColor = Theme.Field;
+            Theme.Changed += Recolor;
             watch.Tick += (s, e) => WatchInput();
             Retranslate();
         }
@@ -224,6 +225,11 @@ namespace TinyHonyakuRouter.Gui.Quick
             // Qt の QFrame.Box の枠と Windows 11 の丸い角（DWMWA_WINDOW_CORNER_PREFERENCE = 角を丸める、DWMWA_BORDER_COLOR）
             var round = 2;
             DwmSetWindowAttribute(Handle, 33, ref round, 4);
+            BorderColor();
+        }
+
+        void BorderColor()
+        {
             var color = ColorTranslator.ToWin32(Theme.Border);
             DwmSetWindowAttribute(Handle, 34, ref color, 4);
         }
@@ -337,8 +343,20 @@ namespace TinyHonyakuRouter.Gui.Quick
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing) watch.Dispose();
+            if (disposing)
+            {
+                watch.Dispose();
+                Theme.Changed -= Recolor;
+            }
             base.Dispose(disposing);
+        }
+
+        /// <summary>画面の色を選び直したとき：訳文の欄の地（Theme は枠の無い読むだけの欄を背景の色にする）と、ウィンドウの枠の色。</summary>
+        void Recolor()
+        {
+            Body.BackColor = Theme.Field;
+            if (IsHandleCreated) BorderColor();
+            Invalidate();
         }
     }
 }

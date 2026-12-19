@@ -32,6 +32,8 @@ namespace TinyHonyakuRouter
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
             Application.ThreadException += (s, e) => Log.Write("unhandled: " + e.Exception);
             AppDomain.CurrentDomain.UnhandledException += (s, e) => Log.Write("unhandled (exiting): " + e.ExceptionObject);
+            // 画面の色（更新に失敗したときのダイアログも、選んだ色で出す）。読めない設定は既定の色
+            Gui.Common.Theme.Load();
             if (args.Length > 0 && args[0] == AppUpdate.ApplyArgument) return AppUpdate.Apply(Application.ExecutablePath);
             int port;
             try { port = AppEnv.ApiPort; }
@@ -70,7 +72,8 @@ namespace TinyHonyakuRouter
                         if (!app.ApiRunning) return 5;
                         AppUpdate.ConfirmStarted();
                     }
-                    Application.Run(app);
+                    try { Application.Run(app); }
+                    finally { LibreRuntime.Shutdown(); }
                     return 0;
                 }
             }

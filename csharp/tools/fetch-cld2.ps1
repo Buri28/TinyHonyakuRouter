@@ -14,6 +14,7 @@
 [CmdletBinding()]
 param([string]$Destination = "")
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "sha256.ps1")
 
 $Commit = "88010e9aa79414f8f5b6afd1a3a5522716dca927"
 $Base = "https://raw.githubusercontent.com/xxnuo/MTranServer/$Commit/src/lib/cld2"
@@ -32,7 +33,7 @@ function Test-Ready {
     foreach ($file in $Files.GetEnumerator()) {
         $path = Join-Path $Destination $file.Key
         if (-not (Test-Path -LiteralPath $path)) { return $false }
-        if ((Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.Value) { return $false }
+        if ((Get-Sha256Hex $path) -ne $file.Value) { return $false }
     }
     return $true
 }
@@ -44,7 +45,7 @@ if (-not (Test-Ready)) {
         $path = Join-Path $Destination $file.Key
         & curl.exe --fail --silent --show-error --location --retry 2 --output $path "$Base/$($file.Key)"
         if ($LASTEXITCODE -ne 0) { throw "curl.exe exited with code $LASTEXITCODE" }
-        $hash = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant()
+        $hash = (Get-Sha256Hex $path)
         if ($hash -ne $file.Value) {
             Remove-Item -LiteralPath $Destination -Recurse -Force
             throw "CLD2 checksum mismatch: $($file.Key) $hash"

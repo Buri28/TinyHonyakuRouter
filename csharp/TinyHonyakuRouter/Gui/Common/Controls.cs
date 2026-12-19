@@ -218,11 +218,12 @@ namespace TinyHonyakuRouter.Gui.Common
 
         protected override void OnPaint(PaintEventArgs e)
         {
-            if (Text.Length > 0 || !Application.RenderWithVisualStyles || Width < 10 || Height < 10) { base.OnPaint(e); return; }
-            using (var back = new SolidBrush(BackColor)) e.Graphics.FillRectangle(back, ClientRectangle);
-            System.Windows.Forms.VisualStyles.GroupBoxState state = Enabled
-                ? System.Windows.Forms.VisualStyles.GroupBoxState.Normal : System.Windows.Forms.VisualStyles.GroupBoxState.Disabled;
-            GroupBoxRenderer.DrawGroupBox(e.Graphics, ClientRectangle, state);
+            e.Graphics.Clear(BackColor);
+            var y = Text.Length == 0 ? 0 : Font.Height / 2;
+            using (var pen = new Pen(Theme.Border))
+                e.Graphics.DrawRectangle(pen, 0, y, Width - 1, Height - y - 1);
+            if (Text.Length > 0)
+                TextRenderer.DrawText(e.Graphics, Text, Font, new Point(Ui.S(7), 0), ForeColor, BackColor);
         }
 
         public override Size GetPreferredSize(Size proposed)

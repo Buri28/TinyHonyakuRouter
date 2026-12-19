@@ -1,4 +1,4 @@
-// 「⚙ 設定」のダイアログ（表示言語・ホットキー）と、キーを押して決める入力欄。
+// 「⚙ 設定」のダイアログ（表示言語・ホットキー・画面の色）と、キーを押して決める入力欄。
 using System;
 using System.Collections.Generic;
 using System.Drawing;
@@ -15,31 +15,53 @@ namespace TinyHonyakuRouter.Gui.Dialogs
     {
         readonly TextBox box;
         readonly Button clear;
+        readonly Panel inner;
         string sequence = "";
 
         public KeySequenceBox()
         {
             AutoSize = false;
-            BackColor = Theme.Field;
             Padding = new Padding(1);
-            box = new TextBox { BorderStyle = BorderStyle.None, ReadOnly = true, BackColor = Theme.Field, ForeColor = Theme.Text, ShortcutsEnabled = false, Dock = DockStyle.Fill, Tag = "keep-colors" };
-            clear = new Button { Text = "×", FlatStyle = FlatStyle.Flat, Dock = DockStyle.Right, Width = Ui.S(22), TabStop = false, Tag = "keep-colors", BackColor = Theme.Field, ForeColor = Theme.Text };
+            box = new TextBox { BorderStyle = BorderStyle.None, ReadOnly = true, ShortcutsEnabled = false, Dock = DockStyle.Fill, Tag = "keep-colors" };
+            clear = new Button { Text = "×", FlatStyle = FlatStyle.Flat, Dock = DockStyle.Right, Width = Ui.S(22), TabStop = false, Tag = "keep-colors" };
             clear.FlatAppearance.BorderSize = 0;
             clear.Click += (s, e) => { KeySequence = ""; box.Focus(); };
-            var inner = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Ui.S(4), Ui.S(3), 0, 0), BackColor = Theme.Field };
+            inner = new Panel { Dock = DockStyle.Fill, Padding = new Padding(Ui.S(4), Ui.S(3), 0, 0) };
             inner.Controls.Add(box);
             Controls.Add(inner);
             Controls.Add(clear);
             Height = box.PreferredHeight + Ui.S(8);
             box.PreviewKeyDown += (s, e) => e.IsInputKey = true;
             box.KeyDown += OnKey;
-            EnabledChanged += (s, e) => { box.ForeColor = Enabled ? Theme.Text : Theme.Dim; clear.Visible = Enabled && sequence.Length > 0; };
+            // 枠はフォーカスのあるときだけアクセント色（Theme.Edge）
+            foreach (var part in new Control[] { box, clear })
+            {
+                part.GotFocus += (s, e) => Invalidate();
+                part.LostFocus += (s, e) => Invalidate();
+            }
+            EnabledChanged += (s, e) => { box.ForeColor = Enabled ? Theme.Text : Theme.Dim; clear.Visible = Enabled && sequence.Length > 0; Invalidate(); };
+            Recolor();
+            Theme.Changed += Recolor;  // 設定のウィンドウで画面の色を選び直したとき
+        }
+
+        void Recolor()
+        {
+            BackColor = inner.BackColor = box.BackColor = clear.BackColor = Theme.Field;
+            box.ForeColor = Enabled ? Theme.Text : Theme.Dim;
+            clear.ForeColor = Theme.Text;
+            Invalidate();
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) Theme.Changed -= Recolor;
+            base.Dispose(disposing);
         }
 
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
-            using (var pen = new Pen(Theme.Border)) e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
+            using (var pen = new Pen(Theme.Edge(this))) e.Graphics.DrawRectangle(pen, 0, 0, Width - 1, Height - 1);
         }
 
         public new event EventHandler TextChanged;
@@ -125,6 +147,61 @@ namespace TinyHonyakuRouter.Gui.Dialogs
         }
     }
 
+    /// <summary>アクセント色の見本のボタン。今の明るさで実際に使う色（読めるように明るさを寄せた色）で塗り、選んでいる色は外側に太い輪を描く。
+    /// 輪の色は、フォーカスがあるときだけアクセント色。</summary>
+    sealed class ColorSwatch : Button
+    {
+        /// <summary>プリセットの名前か "#rrggbb"。自由に選んだ色の見本で、まだ選んでいなければ null。</summary>
+        public string Accent;
+        bool selected, hover;
+
+        public ColorSwatch(string accent, string name)
+        {
+            Accent = accent;
+            Tag = "keep-colors";  // Theme に塗らせない（自分で描く）
+            AccessibleName = name;
+            AccessibleRole = AccessibleRole.PushButton;
+            FlatStyle = FlatStyle.Flat;
+            FlatAppearance.BorderSize = 0;
+            Size = MinimumSize = Ui.S(26, 26);
+            Text = name;  // 描かない（OnPaint は色だけ）。読み上げ・ウィンドウの文字として色の名前を持つ
+            SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer, true);
+        }
+
+        public bool Selected
+        {
+            get => selected;
+            set { if (selected != value) { selected = value; Invalidate(); } }
+        }
+
+        protected override void OnMouseEnter(EventArgs e) { hover = true; Invalidate(); base.OnMouseEnter(e); }
+        protected override void OnMouseLeave(EventArgs e) { hover = false; Invalidate(); base.OnMouseLeave(e); }
+        protected override void OnGotFocus(EventArgs e) { Invalidate(); base.OnGotFocus(e); }
+        protected override void OnLostFocus(EventArgs e) { Invalidate(); base.OnLostFocus(e); }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            var g = e.Graphics;
+            g.Clear(Parent?.BackColor ?? Theme.Window);
+            if (Accent == null) return;
+            g.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+            var color = Theme.Build(Accent, Theme.Dark).Accent;
+            var inset = Ui.S(4);
+            var box = new RectangleF(inset, inset, Width - 2 * inset - 1, Height - 2 * inset - 1);
+            using (var path = Theme.Rounded(box, Ui.S(3)))
+            using (var brush = new SolidBrush(color))
+                g.FillPath(brush, path);
+            if (selected || hover || Focused)
+            {
+                var width = selected ? Math.Max(2f, Ui.S(2)) : 1f;
+                var ring = new RectangleF(width / 2 + 0.5f, width / 2 + 0.5f, Width - width - 1, Height - width - 1);
+                using (var path = Theme.Rounded(ring, Ui.S(5)))
+                using (var pen = new Pen(Focused ? Theme.Accent : selected ? Theme.Text : Theme.Border, width))
+                    g.DrawPath(pen, path);
+            }
+        }
+    }
+
     /// <summary>画面の表示言語（翻訳の言語 en / ja はここでは変えない）と、選んだ文字を訳すホットキー。</summary>
     sealed class SettingsDialog : DialogBase
     {
@@ -173,12 +250,24 @@ namespace TinyHonyakuRouter.Gui.Dialogs
             Ui.Add(column, group);
             HotkeyEnabled.CheckedChanged += (s, e) => HotkeyControls();
             HotkeyControls();
+            Ui.Add(column, AppearanceGroup());
             Ok = Ui.Button(I18n.Tr("settings.ok"), (s, e) => Accept());
             CancelButton_ = Ui.Button(I18n.Tr("settings.cancel"), (s, e) => { DialogResult = DialogResult.Cancel; Close(); });
             Ui.Add(column, Ui.Row(null, Ok, CancelButton_));
             AcceptButton = Ok;
             CancelButton = CancelButton_;
+            // 自由に選んだ色の見本が後から出ても「その他の色…」が切れないように、見本を出した状態で幅を決める
+            CustomSwatch.Visible = true;
             FitTo(column, 460);
+            ShowAccent();
+            // 選んだ色はすぐに開いているウィンドウに反映する（見ながら選べるように）。OK 以外で閉じたら元の色に戻す
+            Theme.Changed += OnThemeChanged;
+            FormClosed += (s, e) =>
+            {
+                Theme.Changed -= OnThemeChanged;
+                tips.Dispose();
+                if (DialogResult != DialogResult.OK) Theme.Set(initialTheme.Mode, initialTheme.Accent);
+            };
         }
 
         void HotkeyControls()
@@ -186,6 +275,113 @@ namespace TinyHonyakuRouter.Gui.Dialogs
             var on = HotkeyEnabled.Checked;
             HotkeyLabel.Enabled = HotkeyKey.Enabled = HotkeyReset.Enabled = on;
             HotkeyLabel.ForeColor = on ? Theme.Text : Theme.Dim;
+        }
+
+        // ---- 画面の色（明るさ・アクセント色）
+
+        public ComboBox ThemeMode;
+        public ColorSwatch[] Swatches;
+        public ColorSwatch CustomSwatch;
+        public Button MoreColors;
+        readonly (string Mode, string Accent) initialTheme = (Theme.Mode, Theme.AccentChoice);
+        string accent = Theme.AccentChoice;
+        /// <summary>「その他の色…」で開く色の選択（試験で差し替える）。選ばなければ null。</summary>
+        public Func<Color, Color?> PickColor;
+
+        /// <summary>選んでいる明るさ（system・dark・light）とアクセント色（プリセットの名前か "#rrggbb"）。</summary>
+        public string ThemeModeChoice => Theme.Modes[Math.Max(0, ThemeMode.SelectedIndex)];
+        public string AccentChoice => accent;
+
+        FitGroup AppearanceGroup()
+        {
+            var group = new FitGroup { Text = I18n.Tr("settings.appearance_group") };
+            var inner = Ui.Column(new Padding(0));
+            var form = Ui.Form();
+            ThemeMode = new FitCombo { DropDownStyle = ComboBoxStyle.DropDownList, AccessibleName = I18n.Tr("settings.theme_mode") };
+            ThemeMode.Items.AddRange(new object[] { I18n.Tr("settings.theme_system"), I18n.Tr("settings.theme_dark"), I18n.Tr("settings.theme_light") });
+            ThemeMode.SelectedIndex = Math.Max(0, Array.IndexOf(Theme.Modes, Theme.Mode));
+            // 一覧を開いたまま上下のキーで動かしている間は反映しない（閉じたときに反映する）
+            ThemeMode.SelectedIndexChanged += (s, e) => { if (!ThemeMode.DroppedDown) Preview(); };
+            ThemeMode.DropDownClosed += (s, e) => Preview();
+            Ui.FormRow(form, Ui.Label(I18n.Tr("settings.theme_mode")), ThemeMode);
+            var items = new List<object>();
+            Swatches = new ColorSwatch[Theme.Presets.Length];
+            for (var i = 0; i < Theme.Presets.Length; i++)
+            {
+                var key = Theme.Presets[i].Key;
+                var swatch = new ColorSwatch(key, I18n.Tr("settings.accent_" + key));
+                swatch.Click += (s, e) => ChooseAccent(key);
+                tips.SetToolTip(swatch, swatch.AccessibleName);
+                Swatches[i] = swatch;
+                items.Add(swatch);
+            }
+            CustomSwatch = new ColorSwatch(Theme.ParseHex(accent) != null ? accent : null, "");
+            CustomSwatch.Click += (s, e) => { if (CustomSwatch.Accent != null) ChooseAccent(CustomSwatch.Accent); };
+            items.Add(CustomSwatch);
+            MoreColors = Ui.Button(I18n.Tr("settings.accent_more"), (s, e) => PickCustom());
+            items.Add(MoreColors);
+            items.Add(null);
+            var swatchRow = Ui.Row(items.ToArray());
+            foreach (var swatch in Swatches) swatch.Margin = new Padding(swatch == Swatches[0] ? 0 : Ui.S(4), 0, 0, 0);
+            CustomSwatch.Margin = new Padding(Ui.S(4), 0, 0, 0);
+            MoreColors.Margin = new Padding(Ui.S(8), 0, 0, 0);
+            Ui.FormRow(form, Ui.Label(I18n.Tr("settings.accent")), swatchRow);
+            swatchRow.Dock = DockStyle.Fill;
+            Ui.Add(inner, form);
+            Ui.Add(inner, Ui.Wrapping(I18n.Tr("settings.appearance_hint")));
+            inner.Dock = DockStyle.Fill;
+            group.Controls.Add(inner);
+            PickColor = current =>
+            {
+                using (var dialog = new ColorDialog { Color = current, FullOpen = true, AnyColor = true })
+                    return dialog.ShowDialog(this) == DialogResult.OK ? dialog.Color : (Color?)null;
+            };
+            ShowAccent();
+            return group;
+        }
+
+        readonly ToolTip tips = new ToolTip();
+
+        void ChooseAccent(string key)
+        {
+            accent = Theme.NormalizeAccent(key);
+            Preview();
+        }
+
+        /// <summary>「その他の色…」：Windows の色の選択で好きな色を選ぶ。</summary>
+        public void PickCustom()
+        {
+            var picked = PickColor(Theme.BaseColor(accent));
+            if (picked == null) return;
+            ChooseAccent(Theme.Hex(picked.Value));
+        }
+
+        void Preview()
+        {
+            Theme.Set(ThemeModeChoice, accent);
+            ShowAccent();
+        }
+
+        /// <summary>選んでいる色の印と、自由に選んだ色の見本（選んだことがあるときだけ出す）。</summary>
+        void ShowAccent()
+        {
+            foreach (var swatch in Swatches) swatch.Selected = swatch.Accent == accent;
+            if (Theme.ParseHex(accent) != null) CustomSwatch.Accent = accent;
+            CustomSwatch.Visible = CustomSwatch.Accent != null;
+            CustomSwatch.Selected = CustomSwatch.Accent == accent;
+            if (CustomSwatch.Accent != null)
+            {
+                CustomSwatch.AccessibleName = CustomSwatch.Text = I18n.Tr("settings.accent_custom", ("color", CustomSwatch.Accent));
+                tips.SetToolTip(CustomSwatch, CustomSwatch.AccessibleName);
+            }
+            foreach (var swatch in Swatches) swatch.Invalidate();
+            CustomSwatch.Invalidate();
+        }
+
+        void OnThemeChanged()
+        {
+            HotkeyControls();  // 塗り直しで無効の文字の色が戻るので付け直す
+            ShowAccent();
         }
 
         public string Choice => Values[Math.Max(0, Language.SelectedIndex)];

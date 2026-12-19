@@ -96,6 +96,83 @@ namespace TinyHonyakuRouter.Data
             return (string)hit[0][0];
         }, write: false);
 
+        internal sealed class Entry
+        {
+            public readonly string Engine, Model, Source, Target, Text, Translation;
+            public readonly long LastUsed;
+            public readonly string StoredText;
+            public bool HasSourceTerms => Text != StoredText;
+            public string Direction => Source + " → " + Target;
+
+            public Entry(object[] row)
+            {
+                Engine = (string)row[0];
+                Model = (string)row[1];
+                Source = (string)row[2];
+                Target = (string)row[3];
+                StoredText = (string)row[4];
+                // Translator.Step は指定訳語用に目印付きの文を NUL の後に付ける。
+                var separator = StoredText.IndexOf("\0source-terms-v1\0", StringComparison.Ordinal);
+                Text = separator < 0 ? StoredText : StoredText.Substring(0, separator);
+                Translation = (string)row[5];
+                LastUsed = (long)row[6];
+            }
+        }
+
+        public const int PageSize = 50;
+
+        public (string[] Languages, string[] Engines) Filters() => Run(db => (
+            db.Query("SELECT source FROM cache UNION SELECT target FROM cache ORDER BY 1").Select(r => (string)r[0]).ToArray(),
+            db.Query("SELECT DISTINCT engine FROM cache ORDER BY engine").Select(r => (string)r[0]).ToArray()
+        ), write: false);
+
+        // Get と違い、閲覧では LRU の順序を変えない。件数とページは同じ時点で読む。
+        public (long Count, long Offset, Entry[] Rows) Browse(string search, string language, string engine, long offset)
+            => Run(db =>
+        {
+            var conditions = new List<string>();
+            var args = new List<object>();
+            if (!string.IsNullOrEmpty(search))
+            {
+                // SQLite の length(TEXT) は最初の NUL まで。内部キーを検索しない。
+                conditions.Add("(instr(lower(substr(text,1,length(text))),lower(?)) OR instr(lower(translation),lower(?)))");
+                args.Add(search);
+                args.Add(search);
+            }
+            if (language != null)
+            {
+                conditions.Add("(source=? OR target=?)");
+                args.Add(language);
+                args.Add(language);
+            }
+            if (engine != null)
+            {
+                conditions.Add("engine=?");
+                args.Add(engine);
+            }
+            var where = conditions.Count == 0 ? "" : " WHERE " + string.Join(" AND ", conditions);
+            db.Execute("BEGIN");
+            var count = (long)db.Scalar("SELECT count(*) FROM cache" + where, args.ToArray());
+            offset = Math.Min(offset, Math.Max(0, count - 1) / PageSize * PageSize);
+            args.Add(PageSize);
+            args.Add(offset);
+            var rows = db.Query("SELECT engine,model,source,target,text,translation,last_used FROM cache" + where
+                + " ORDER BY last_used DESC,rowid DESC LIMIT ? OFFSET ?", args.ToArray());
+            db.Execute("COMMIT");
+            return (count, offset, rows.Select(r => new Entry(r)).ToArray());
+        }, write: false);
+
+        public void Delete(Entry entry)
+        {
+            // 確認中に同じキーの訳文が置き換わった場合は残す。
+            if (Run(db =>
+            {
+                db.Execute("DELETE FROM cache WHERE " + Where + " AND translation=?",
+                    entry.Engine, entry.Model, entry.Source, entry.Target, entry.StoredText, entry.Translation);
+                return (long)db.Scalar("SELECT changes()") > 0;
+            }, write: true)) OnChanged();
+        }
+
         public void Put(CacheKey key, string translation, long maxBytes)
         {
             var size = key.Values.Concat(new object[] { translation }).Sum(value => (long)Encoding.UTF8.GetByteCount((string)value));

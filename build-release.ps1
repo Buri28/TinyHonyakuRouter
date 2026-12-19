@@ -25,6 +25,7 @@
 [CmdletBinding()]
 param([string]$Version = "", [string]$OutputDir = "")
 $ErrorActionPreference = "Stop"
+. (Join-Path $PSScriptRoot "csharp\tools\sha256.ps1")
 
 function Invoke-Checked {
     param([string]$Executable, [string[]]$Arguments)
@@ -63,7 +64,7 @@ function New-ReleaseZip {
     } finally {
         if (Test-Path -LiteralPath $pending) { Remove-Item -LiteralPath $pending }
     }
-    $hash = (Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant()
+    $hash = Get-Sha256Hex $Destination
     Write-Host "Created: $Destination ($($Files.Count) files)  sha256=$hash"
 }
 
@@ -141,7 +142,7 @@ function New-WindowsRelease {
         # as the files above (identical in Emscripten 3.1.8 and 4.0.0); THIRD_PARTY_NOTICES.md points to them.
         $cld2License = Join-Path $licenses "CLD2-Apache-2.0.txt"
         Get-ReleaseFile "https://raw.githubusercontent.com/xxnuo/MTranServer/88010e9aa79414f8f5b6afd1a3a5522716dca927/src/lib/cld2/LICENSE" $cld2License
-        if ((Get-FileHash -LiteralPath $cld2License).Hash -ne "98B1A733074BE19497FE3EA0CAA4FEC895E82420EC2F182091A7889CEC2A36A3") {
+        if ((Get-Sha256Hex $cld2License) -ne "98B1A733074BE19497FE3EA0CAA4FEC895E82420EC2F182091A7889CEC2A36A3") {
             throw "The CLD2 LICENSE changed; check THIRD_PARTY_NOTICES.md"
         }
         # fmt (cppformat), bundled in spdlog as details/format.h, has its license only in the header comment.
@@ -161,6 +162,7 @@ function New-WindowsRelease {
         $expected = @("TinyHonyakuRouter.exe", "TinyHonyakuRouter.exe.config",
             "Microsoft.Web.WebView2.Core.dll", "Microsoft.Web.WebView2.WinForms.dll", "WebView2Loader.dll",
             "bergamot\host.html", "bergamot\host.js", "bergamot\translator-worker.js",
+            "bergamot\browser-translation.html", "bergamot\browser-translation.js",
             "bergamot\bergamot-translator-worker.js", "bergamot\bergamot-translator-worker.wasm", "bergamot\package.json",
             "bergamot\cld2.js", "bergamot\cld2.wasm",
             "LICENSE", "THIRD_PARTY_NOTICES.md", "DESIGN.md", "dictionaries\$bundledDictionary", "dictionaries\$bundledOverwrite",
@@ -174,13 +176,13 @@ function New-WindowsRelease {
             throw "Unexpected Windows ZIP contents. Extra: $($unexpected -join ', ')  Missing: $($missing -join ', ')"
         }
         foreach ($worker in @("translator-worker.js", "bergamot-translator-worker.js", "bergamot-translator-worker.wasm")) {
-            $built = (Get-FileHash -LiteralPath (Join-Path $app "bergamot\$worker")).Hash
-            if ($built -ne (Get-FileHash -LiteralPath (Join-Path $package "worker\$worker")).Hash) {
+            $built = (Get-Sha256Hex (Join-Path $app "bergamot\$worker"))
+            if ($built -ne (Get-Sha256Hex (Join-Path $package "worker\$worker"))) {
                 throw "The built bergamot\$worker is not the checked Bergamot $($bergamot.version) file"
             }
         }
         foreach ($name in @("cld2.js", "cld2.wasm")) {
-            if ((Get-FileHash -LiteralPath (Join-Path $app "bergamot\$name")).Hash -ne (Get-FileHash -LiteralPath (Join-Path $cld2 $name)).Hash) {
+            if ((Get-Sha256Hex (Join-Path $app "bergamot\$name")) -ne (Get-Sha256Hex (Join-Path $cld2 $name))) {
                 throw "The built bergamot\$name is not the checked CLD2 file"
             }
         }
@@ -188,7 +190,7 @@ function New-WindowsRelease {
         $uninstall = [ordered]@{}
         foreach ($file in $files) {
             if ($file -ne "TinyHonyakuRouter.exe") {
-                $uninstall[$file] = (Get-FileHash -LiteralPath (Join-Path $app $file)).Hash.ToLowerInvariant()
+                $uninstall[$file] = (Get-Sha256Hex (Join-Path $app $file))
             }
         }
         $manifest = "TinyHonyakuRouter.package.json"

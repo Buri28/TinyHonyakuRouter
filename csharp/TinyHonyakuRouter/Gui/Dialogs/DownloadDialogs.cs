@@ -15,6 +15,7 @@ namespace TinyHonyakuRouter.Gui.Dialogs
     sealed class DownloadConfirmDialog : DialogBase
     {
         public readonly List<DownloadOffer> Offers;
+        readonly bool compact;
         public readonly List<RadioButton> Choices = new List<RadioButton>();
         public readonly Label Note;
         public readonly Button Download, Cancel;
@@ -23,24 +24,29 @@ namespace TinyHonyakuRouter.Gui.Dialogs
         public DownloadConfirmDialog(List<DownloadOffer> offers, string reason = null, bool busy = false, string intro = null)
         {
             Offers = offers;
+            compact = offers.Exists(o => ModelDownload.IsSetup(o.Id));
+            var choicesPanel = compact && offers.Count > 1 ? Ui.Column(new Padding(0)) : null;
             Text = I18n.Tr("download.title");
             var column = Ui.Column();
             Ui.Add(column, Ui.Wrapping(intro ?? (reason != null ? I18n.Tr("download.intro") : I18n.Tr("download.intro_storage"))));
             if (!string.IsNullOrEmpty(reason)) Ui.Add(column, Ui.Wrapping(I18n.Tr("download.reason", ("error", reason))));
             if (offers.Count > 1) Ui.Add(column, Ui.Wrapping(I18n.Tr("download.choose")));
+            if (choicesPanel != null) Ui.Add(column, choicesPanel);
             for (var index = 0; index < offers.Count; index++)
             {
                 var offer = offers[index];
-                var box = new FitGroup();
-                var inner = Ui.Column(new Padding(0));
                 if (offers.Count > 1)
                 {
                     // 選択肢は別々の枠にあるので、1つだけ選べるよう自分でそろえる
                     var choice = new RadioButton { Text = $"{offer.Engine} / {offer.Model}", AutoSize = true, Checked = index == 0, UseMnemonic = false, AutoCheck = false };
                     choice.Click += (s, e) => Choose((RadioButton)s);
                     Choices.Add(choice);
-                    Ui.Add(inner, choice);
+                    if (compact) Ui.Add(choicesPanel, choice);
                 }
+                if (compact && index > 0) continue;
+                var box = new FitGroup();
+                var inner = Ui.Column(new Padding(0));
+                if (!compact && offers.Count > 1) Ui.Add(inner, Choices[index]);
                 var form = Ui.Form();
                 foreach (var (key, value) in new[] { ("download.engine", offer.Engine), ("download.model", offer.Model),
                                                      ("download.source", offer.Source), ("download.size", offer.Size),
@@ -64,6 +70,11 @@ namespace TinyHonyakuRouter.Gui.Dialogs
             AcceptButton = Cancel;
             CancelButton = Cancel;
             FitTo(column, 520);
+            if (compact)
+            {
+                column.AutoScroll = true;
+                Shown += (s, e) => MaximumSize = Screen.FromControl(this).WorkingArea.Size;
+            }
             SetBusy(busy);
             Shown += (s, e) => Cancel.Focus();
         }
@@ -71,6 +82,13 @@ namespace TinyHonyakuRouter.Gui.Dialogs
         public void Choose(RadioButton chosen)
         {
             foreach (var choice in Choices) choice.Checked = choice == chosen;
+            if (!compact) return;
+            var offer = Chosen();
+            Fields["download.engine"].Text = offer.Engine;
+            Fields["download.model"].Text = offer.Model;
+            Fields["download.source"].Text = offer.Source;
+            Fields["download.size"].Text = offer.Size;
+            Fields["download.destination"].Text = offer.Destination;
         }
 
         /// <summary>ほかのダウンロードが進んでいる間は「ダウンロード」を押せない（同時に1件まで）。</summary>
@@ -165,7 +183,6 @@ namespace TinyHonyakuRouter.Gui.Dialogs
             Button.Text = I18n.Tr("download.close");
             Button.Enabled = true;
             AcceptButton = Button;
-            Theme.MarkDefault(this);
             Button.Focus();
             if (External) Front.Notify(this);
         }

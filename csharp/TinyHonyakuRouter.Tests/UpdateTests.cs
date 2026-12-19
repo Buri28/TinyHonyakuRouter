@@ -167,8 +167,9 @@ namespace TinyHonyakuRouter.Tests
             }
 
             /// <summary>作業フォルダーを除く、アプリのファイルの名前と中身。</summary>
-            public string State() => string.Join("\n", Directory.GetFiles(App, "*", SearchOption.AllDirectories)
-                .Where(path => !path.StartsWith(In(".update")))
+            public string State() => string.Join("\n", Directory.GetFiles(App).Concat(
+                Directory.GetDirectories(App).Where(folder => folder != In(".update"))
+                    .SelectMany(folder => Directory.GetFiles(folder, "*", SearchOption.AllDirectories)))
                 .OrderBy(path => path, StringComparer.Ordinal).Select(path => path.Substring(App.Length) + "=" + ModelDownload.Sha256(path)));
 
             public void Dispose()
@@ -594,7 +595,7 @@ namespace TinyHonyakuRouter.Tests
                     Check.Equal("確認中…", window.UpdateButton.Text, "while checking");
                     Check.True(!window.UpdateButton.Enabled, "not pressed twice");
                 }, () => window.UpdateButton.Enabled, "閉じる");
-                Check.Equal($"v{MainWindow.Version} は最新版です。", seen.Single(), "latest");
+                Check.Equal($"v{MainWindow.Version} は最新バージョンです。", seen.Single(), "latest");
                 MainWindow.FindUpdate = cancel => throw new DownloadError("つながりません");
                 seen = AnswerBoxes(() => window.UpdateButton.PerformClick(), () => opened.Count > 0, "リリースページを開く");
                 Check.True(seen.Single().Contains("つながりません"), "reason");
@@ -627,7 +628,7 @@ namespace TinyHonyakuRouter.Tests
                 Pump(() => window.UpdateButton.Text == $"v{AppUpdate.Current} に更新", 5, "found");
 
                 // 変更点を見てから、キャンセル：何も取得しない
-                AnswerBoxes(() => window.UpdateButton.PerformClick(), () => true, "変更点を見る", "キャンセル");
+                AnswerBoxes(() => window.UpdateButton.PerformClick(), () => true, "変更点を表示", "キャンセル");
                 Check.Equal(1, opened.Count, "page opened");
                 Check.True(update.Server.Entries.Count == 0 && window.UpdateProgress == null, "nothing downloaded");
 

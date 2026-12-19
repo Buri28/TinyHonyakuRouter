@@ -447,6 +447,12 @@ namespace TinyHonyakuRouter.Tests
             Check.Equal("opus-mt-ja-en@7b0ff2195d9a.2", oldModel, "cache_model of the Python version");
             var model = (string)OpusModels.CacheModel("ctranslate2", "opus-mt-ja-en");
             Check.Equal("opus-mt-ja-en@e96d00966af7." + OpusModels.OutputVersion, model, "cache_model of the current model");
+            // Chrome は行ごとに訳す前の（2行目以降が抜けた）訳を返さない。Edge のキーは変えない
+            Check.Equal("default@lines1", OpusModels.CacheModel("chrome", "default"), "cache_model of Chrome");
+            Check.Equal("default", OpusModels.CacheModel("edge", "default"), "cache_model of Edge");
+            Check.Equal(TimeSpan.FromSeconds(26), BrowserTranslation.Chrome.AnswerTimeout("a\r\n\n b\n c\n  "), "Chrome waits per line");
+            Check.Equal(TimeSpan.FromSeconds(120), BrowserTranslation.Chrome.AnswerTimeout(string.Join("\n", Enumerable.Repeat("x", 60))), "Chrome wait limit");
+            Check.Equal(TimeSpan.FromSeconds(20), BrowserTranslation.Edge.AnswerTimeout("a\nb\nc"), "Edge waits once");
             Check.Equal("訳", cache.Get(Key("Hello", "ollama", Engines.OllamaModel)), "python entry");
             Check.Equal("__THR0__だ", cache.Get(Key("map\0source-terms-v1\0__THR0__ 😀", "builtin", "bergamot-en-ja")), "nul entry");
             Check.Equal("Hello", cache.Get(new CacheKey("ctranslate2", oldModel, "ja", "en", "こんにちは")), "cache_model");

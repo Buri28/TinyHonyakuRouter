@@ -148,22 +148,24 @@ namespace TinyHonyakuRouter.Gui.Common
         public static TextBox TextArea(bool readOnly = false)
         {
             var box = new TextBox { Multiline = true, ReadOnly = readOnly, WordWrap = true, AcceptsReturn = !readOnly, ScrollBars = ScrollBars.None };
-            var busy = false;
+            var pending = false;
             void Fit()
             {
-                if (busy || !box.IsHandleCreated) return;
-                busy = true;
-                try
+                if (pending || !box.IsHandleCreated) return;
+                pending = true;
+                box.BeginInvoke((Action)(() =>
                 {
+                    pending = false;
+                    if (!box.IsHandleCreated) return;
                     var lines = (int)SendMessage(box.Handle, 0x00BA, IntPtr.Zero, IntPtr.Zero);  // EM_GETLINECOUNT
                     var visible = Math.Max(1, (box.ClientSize.Height - 4) / Math.Max(1, box.Font.Height));
                     var need = lines > visible ? ScrollBars.Vertical : ScrollBars.None;
                     if (box.ScrollBars != need) box.ScrollBars = need;
-                }
-                finally { busy = false; }
+                }));
             }
             box.TextChanged += (s, e) => Fit();
             box.SizeChanged += (s, e) => Fit();
+            // ScrollBars の変更はハンドルを再作成する。長文を設定済みでも作成中には変更しない。
             box.HandleCreated += (s, e) => Fit();
             return box;
         }

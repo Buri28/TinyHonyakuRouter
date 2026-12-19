@@ -25,6 +25,7 @@ namespace TinyHonyakuRouter.Api
         /// <summary>利用者が自分で「再試行」を押した依頼（MyBeatSaberStats の譜面説明）が付ける。値は "1"。
         /// 付けた /translate の 409 は、キャンセルの後しばらく聞かない間（MainWindow.ApiDeclineSeconds）でも、モデルの取得をもう一度聞く。</summary>
         public const string AskDownloadHeader = "X-TinyHonyakuRouter-Ask-Download";
+        [ThreadStatic] internal static bool ClientTranslation;
         const int MaxLine = 65536;
         const int MaxHeaders = 100;
 
@@ -151,9 +152,77 @@ namespace TinyHonyakuRouter.Api
                 return;
             }
 
+            var browser = BrowserTranslation.ForPage(path);
+            if (browser != null)
+            {
+                HandleBrowser(browser, input, output, method, path, headers);
+                return;
+            }
             if (method == "GET") Get(output, path, headers);
             else if (method == "POST") Post(input, output, path, headers);
             else SendError(output, 501, $"Unsupported method ({Py.Repr(method)})");
+        }
+
+        void HandleBrowser(BrowserTranslation browser, Stream input, Stream output, string method, string path, Dictionary<string, string> headers)
+        {
+            var host = "127.0.0.1:" + Port.ToString(CultureInfo.InvariantCulture);
+            if (!browser.Enabled)
+            {
+                Reply(output, 404, new JsonObject { ["error"] = browser.Name + " translation is not enabled" });
+                return;
+            }
+            if (!headers.TryGetValue("Host", out var supplied) || supplied != host)
+            {
+                Reply(output, 403, new JsonObject { ["error"] = $"Use the local {browser.Name} translation address" });
+                return;
+            }
+            if (method == "GET" && (path == browser.Page || path == browser.Page + ".js"))
+            {
+                var script = path.EndsWith(".js", StringComparison.Ordinal);
+                var file = Path.Combine(BuiltinHost.AssetsFolder, script ? "browser-translation.js" : "browser-translation.html");
+                if (!File.Exists(file)) { SendError(output, 404, browser.Name + " translation page is missing"); return; }
+                var text = File.ReadAllText(file);
+                text = script
+                    ? text.Replace("/*sources*/[]", Json.Serialize(browser.Sources, true))
+                          .Replace("/*codes*/{}", Json.Serialize(browser.CodesJson(), true))
+                          .Replace("/*browser*/\"\"", Json.Serialize(browser.Name, true))
+                          .Replace("/*engine*/\"\"", Json.Serialize(browser.Engine, true))
+                    : text.Replace("{{name}}", WebUtility.HtmlEncode(browser.Name)).Replace("{{page}}", browser.Page);
+                Write(output, 200, script ? "application/javascript; charset=utf-8" : "text/html; charset=utf-8",
+                    Encoding.UTF8.GetBytes(text), true, true);
+                return;
+            }
+            // ページを開いたのがそのブラウザーでなければ受け付けない（Chrome のページを Edge で開いて Chrome として訳さない）。
+            if (method != "POST" || path != browser.Page + "/poll"
+                || !headers.TryGetValue("Origin", out var origin) || origin != "http://" + host
+                || !headers.TryGetValue("X-TinyHonyakuRouter-Browser", out var key) || key != browser.Engine
+                || !headers.TryGetValue("User-Agent", out var agent) || !browser.MatchesUserAgent(agent)
+                || !headers.TryGetValue("Content-Type", out var contentType) || !contentType.Equals("application/json", StringComparison.OrdinalIgnoreCase))
+            {
+                Reply(output, 403, new JsonObject { ["error"] = $"Only the local {browser.Name} translation page opened in {browser.Product} can poll" });
+                return;
+            }
+            try
+            {
+                if (!headers.TryGetValue("Content-Length", out var length) || !int.TryParse(length, out var size) || size <= 0 || size > 262144)
+                    throw new ArgumentException("Unexpected browser translation payload size.");
+                var body = new byte[size];
+                for (var offset = 0; offset < size;)
+                {
+                    var count = input.Read(body, offset, size - offset);
+                    if (count == 0) throw new ArgumentException("Incomplete browser translation payload.");
+                    offset += count;
+                }
+                if (!(Json.Parse(LocalHttp.StrictUtf8.GetString(body)) is JsonObject data))
+                    throw new ArgumentException("Invalid browser translation payload.");
+                var fields = browser.Poll(data);
+                Write(output, 200, "application/json; charset=utf-8",
+                    Encoding.UTF8.GetBytes(Json.Serialize(fields, ensureAscii: false)), true, true);
+            }
+            catch (Exception error) when (error is ArgumentException || error is JsonException)
+            {
+                Reply(output, 400, new JsonObject { ["error"] = $"Invalid {browser.Name} translation payload" });
+            }
         }
 
         /// <summary>ClientHeader の値（en / ja）。無ければ null。</summary>
@@ -190,7 +259,7 @@ namespace TinyHonyakuRouter.Api
                 using (I18n.Use(ClientLanguage(headers) ?? "en"))
                 {
                     List<DownloadOffer> offers;
-                    try { offers = ModelDownload.OffersFor(source, target); }
+                    try { offers = ModelDownload.ExternalOffers(source, target); }
                     catch (Exception) { offers = new List<DownloadOffer>(); }
                     fields["downloads"] = ClientDownload.OffersJson(offers);
                 }
@@ -218,7 +287,7 @@ namespace TinyHonyakuRouter.Api
             var engines = Engines.Catalog();
             var chosen = Engines.Selection ?? Settings.LoadDefault();  // エンジンを省いた依頼で最初に使うもの
             object fallback = chosen == null ? null : new JsonObject { ["engine"] = chosen.Value.Engine, ["model"] = chosen.Value.Model };
-            Reply(output, 200, new JsonObject { ["engines"] = engines, ["default"] = fallback });
+            Reply(output, 200, new JsonObject { ["engines"] = engines, ["default"] = fallback, ["browsers"] = Engines.Browsers() });
         }
 
         void Post(Stream input, Stream output, string path, Dictionary<string, string> headers)
@@ -266,7 +335,12 @@ namespace TinyHonyakuRouter.Api
             int status;
             JsonObject fields;
             // MOD への応答の文（辞書の失敗など）は、MOD の言語で返す
-            using (client == null ? null : I18n.Use(client)) (status, fields) = Translator.Handle(request);
+            ClientTranslation = client != null;
+            try
+            {
+                using (client == null ? null : I18n.Use(client)) (status, fields) = Translator.Handle(request);
+            }
+            finally { ClientTranslation = false; }
             var prompt = DownloadPrompt;
             // 自分の画面で聞くアプリ（MOD）：Windows の確認ダイアログは出さず、取得できるモデルを返す（取得は POST /download）。
             if (status == 409 && client != null && request is JsonObject clientRequest)
@@ -276,8 +350,8 @@ namespace TinyHonyakuRouter.Api
                     List<DownloadOffer> offers;
                     try
                     {
-                        offers = ModelDownload.OffersFor(Gui.MainWindow.RequestSource(clientRequest).Source, clientRequest.Get("target") as string,
-                                                         clientRequest.Get("engine") as string, clientRequest.Get("text") as string);
+                        offers = ModelDownload.ExternalOffers(Gui.MainWindow.RequestSource(clientRequest).Source, clientRequest.Get("target") as string,
+                                                         null, clientRequest.Get("text") as string);
                     }
                     catch (Exception) { offers = new List<DownloadOffer>(); }
                     fields["downloads"] = ClientDownload.OffersJson(offers);
@@ -356,13 +430,15 @@ namespace TinyHonyakuRouter.Api
             [502] = "Bad Gateway", [503] = "Service Unavailable", [505] = "HTTP Version Not Supported",
         };
 
-        static void Write(Stream output, int status, string contentType, byte[] body, bool closeHeader)
+        static void Write(Stream output, int status, string contentType, byte[] body, bool closeHeader, bool page = false)
         {
             var head = new StringBuilder()
                 .Append("HTTP/1.0 ").Append(status).Append(' ').Append(Reasons.TryGetValue(status, out var reason) ? reason : "").Append("\r\n")
                 .Append("Server: TinyHonyakuRouter\r\n")
                 .Append("Date: ").Append(DateTime.UtcNow.ToString("r", CultureInfo.InvariantCulture)).Append("\r\n")
                 .Append("Content-Type: ").Append(contentType).Append("\r\n");
+            if (page) head.Append("Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n")
+                .Append("Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'\r\n");
             if (closeHeader) head.Append("Connection: close\r\n");
             head.Append("Content-Length: ").Append(body.Length).Append("\r\n\r\n");
             var bytes = Encoding.ASCII.GetBytes(head.ToString());

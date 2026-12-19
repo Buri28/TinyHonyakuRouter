@@ -108,10 +108,13 @@ namespace TinyHonyakuRouter.Core
         public static (string Engine, string Model)? LoadDefault()
         {
             if (Load().Get("default") is JsonObject data && data.Get("engine") is string engine
-                && data.Get("model") is string model)
+                && data.Get("model") is string model && Array.IndexOf(RemovedEngines, engine) < 0)
                 return (engine, model);
             return null;
         }
+
+        /// <summary>削除したエンジン。保存値に残っていても無いものとして扱い、既定の選び方に戻す。</summary>
+        static readonly string[] RemovedEngines = { "firefox" };
 
         public static void SaveDefault(string engine, string model) =>
             Update("default", new JsonObject { ["engine"] = engine, ["model"] = model });
@@ -119,6 +122,16 @@ namespace TinyHonyakuRouter.Core
         public static string LoadUiLanguage() => I18n.NormalizeChoice(Load().Get(I18n.SettingsKey));
 
         public static void SaveUiLanguage(string choice) => Update(I18n.SettingsKey, I18n.NormalizeChoice(choice));
+
+        /// <summary>画面の色（"theme": {"mode": system・dark・light, "accent": プリセットの名前か "#rrggbb"}）。無い・読めない値は既定（dark・cyan）。</summary>
+        public static (string Mode, string Accent) LoadTheme()
+        {
+            var data = Load().Get("theme") as JsonObject;
+            return (Gui.Common.Theme.NormalizeMode(data?.Get("mode")), Gui.Common.Theme.NormalizeAccent(data?.Get("accent")));
+        }
+
+        public static void SaveTheme(string mode, string accent) =>
+            Update("theme", new JsonObject { ["mode"] = Gui.Common.Theme.NormalizeMode(mode), ["accent"] = Gui.Common.Theme.NormalizeAccent(accent) });
 
         public static string LoadDictionaryName()
         {

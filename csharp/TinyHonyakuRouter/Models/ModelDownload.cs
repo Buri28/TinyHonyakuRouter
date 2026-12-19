@@ -200,12 +200,91 @@ namespace TinyHonyakuRouter.Models
 
         static readonly string[][] MtranPairs = { new[] { "en", "ja" }, new[] { "ja", "en" } };
 
+        internal static Func<BrowserTranslation, string, string, DownloadCancel, string> PrepareBrowser;
+
+        internal static Func<string, string, DownloadCancel, string> PrepareLibre;
+        static string Direction(string from, string to, bool ready) => from + " → " + to + (ready ? (I18n.Current == "ja" ? "（準備済み）" : " (ready)") :
+                    (I18n.Current == "ja" ? "（モデル未準備）" : " (setup required)"));
+
+        internal static bool IsSetup(string id) => id?.StartsWith("browser:", StringComparison.Ordinal) == true
+            || id?.StartsWith("libre:", StringComparison.Ordinal) == true;
+
+        static DownloadOffer LibreOffer(string from, string to)
+        {
+            if (PrepareLibre == null || from == null || from == to || (to != "ja" && to != "en")) return null;
+            try
+            {
+                if (!LibreTranslation.CanProbe()) return null;
+                var managed = LibreRuntime.Managed;
+                var model = LibreRuntime.Models.FirstOrDefault(m => m.Source == from && m.Target == to);
+                if (managed && model == null) return null;
+                var pairs = LibreTranslation.Pairs(out var identified);
+                if (!identified) return null;
+                var ready = pairs.Any(p => p[0] == from && p[1] == to);
+                if (!ready && model == null) return null;
+                return new DownloadOffer {
+                    Id = $"libre:{from}:{to}", Engine = LibreTranslation.Engine,
+                    Model = Direction(from, to, ready),
+                    Source = ready ? "LibreTranslate" : managed
+                        ? LibreRuntime.T("LibreTranslate の設定画面で準備してください", "Prepare in LibreTranslate settings")
+                        : LibreRuntime.T("接続先の LibreTranslate にモデルを追加してください", "Add the model on the LibreTranslate server"),
+                    Size = managed && !model.Present ? FormatSize(model.Bytes) : "0 B",
+                    Destination = managed ? model.Folder : "LibreTranslate"
+                };
+            }
+            catch (Exception ex) { Log.Write("LibreTranslate probe: " + ex.Message); return null; }
+        }
+
+        static DownloadOffer BrowserOffer(BrowserTranslation browser, string from, string to)
+        {
+            var pair = from + "-" + to;
+            if (browser == null || !browser.Supports(from, to) || BrowserTranslation.BrowserSupported?.Invoke(browser) != true
+                || browser.Unavailable(pair)) return null;
+            var ready = browser.OfferedPairs().Any(p => p[0] == from && p[1] == to);
+            var ja = I18n.Current == "ja";
+            return new DownloadOffer {
+                Id = $"browser:{browser.Engine}:{from}:{to}", Engine = browser.Engine,
+                Model = Direction(from, to, ready),
+                Source = ready ? browser.Product : browser.Product + (ja ? " で「取得」を押してください" : " - click the download button in the browser"),
+                Size = ready ? "0 B" : (ja ? "ブラウザーで管理" : "Managed by browser"),
+                Destination = browser.Name + (ja ? " 翻訳専用プロファイル" : " translation profile")
+            };
+        }
+
+        public static List<DownloadOffer> ExternalOffers(string source, string target, string engine = null, string text = null)
+        {
+            var offers = OffersFor(source, target, engine, text);
+            if ((engine == null || engine == LibreTranslation.Engine) &&
+                LibreOffer(Translator.NormalizeSource(source), target) is DownloadOffer libre) offers.Add(libre);
+            if (source == "zh") source = string.IsNullOrEmpty(text) ? "zh-Hans" : Language.ChineseVariant(text);
+            foreach (var browser in BrowserTranslation.All)
+            {
+                if (engine != null && engine != browser.Engine) continue;
+                var offer = BrowserOffer(browser, browser.Normalize(source), target);
+                if (offer != null) offers.Add(offer);
+            }
+            return offers;
+        }
+
         public static DownloadOffer OfferById(string id)
         {
+            if (id.StartsWith("libre:", StringComparison.Ordinal))
+            {
+                var tokens = id.Split(':');
+                if (tokens.Length == 3 && LibreOffer(tokens[1], tokens[2]) is DownloadOffer libre) return libre;
+                throw new ArgumentException(id);
+            }
+            if (id.StartsWith("browser:", StringComparison.Ordinal))
+            {
+                var parts = id.Split(':');
+                if (parts.Length == 4 && BrowserOffer(BrowserTranslation.For(parts[1]), parts[2], parts[3]) is DownloadOffer offer)
+                    return offer;
+                throw new ArgumentException(id);
+            }
             if (id.Contains("+"))
             {
                 var parts = id.Split('+');
-                if (parts.Length < 2 || parts.Any(part => part.Length == 0)) throw new ArgumentException(id);
+                if (parts.Length < 2 || parts.Any(part => part.Length == 0 || IsSetup(part))) throw new ArgumentException(id);
                 return Combine(parts.Select(OfferById).ToArray());
             }
             if (id == "builtin") return BuiltinOffer();
@@ -232,7 +311,7 @@ namespace TinyHonyakuRouter.Models
         /// （engine は en→ja の段に使う）。取得するモデルが内蔵翻訳用だけの候補を先に並べる。text は中国語の簡体字・繁体字を見分けるのに使う。</summary>
         public static List<DownloadOffer> OffersFor(string source, string target, string engine = null, string text = null)
         {
-            if (source == null || target == null) return new List<DownloadOffer>();
+            if (BrowserTranslation.For(engine) != null || source == null || target == null) return new List<DownloadOffer>();
             var normalized = Translator.NormalizeSource(source);
             if (normalized == null || !(target == "en" || target == "ja")) return new List<DownloadOffer>();
             source = normalized;
@@ -352,6 +431,15 @@ namespace TinyHonyakuRouter.Models
         public static string Execute(string offerId, Action<long, long?> progress, DownloadCancel cancel)
         {
             {
+                if (IsSetup(offerId))
+                {
+                    var offer = OfferById(offerId);
+                    var parts = offer.Id.Split(':');
+                    if (offer.Engine == LibreTranslation.Engine)
+                        return PrepareLibre?.Invoke(parts[1], parts[2], cancel) ?? throw new DownloadCancelled();
+                    return PrepareBrowser?.Invoke(BrowserTranslation.For(offer.Engine), parts[2], parts[3], cancel)
+                        ?? throw new DownloadError(I18n.Tr("download.err.unknown"));
+                }
                 if (offerId.Contains("+"))
                 {
                     // まとめた取得案：順に取得する（進み具合は前の部分の分を足して出す）
@@ -866,6 +954,8 @@ namespace TinyHonyakuRouter.Models
                 cancel.Check();
                 throw new DownloadError(I18n.Tr("download.err.source", ("error", error.Message)));
             }
+            // A cancelled HTTP read can also return EOF instead of throwing.
+            cancel.Check();
             if (size != expectedSize || digest != expectedHash) throw new DownloadError(I18n.Tr("download.err.hash", ("name", label)));
             return done + size;
         }

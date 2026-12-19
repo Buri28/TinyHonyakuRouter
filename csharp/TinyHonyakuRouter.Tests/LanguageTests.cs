@@ -392,7 +392,7 @@ namespace TinyHonyakuRouter.Tests
             {
                 var (status, fields) = Translate("auto", "ja", "Habari yako? Ninapenda wimbo huu sana.");
                 Check.Equal(422, status, "unsupported");
-                Check.True(((string)fields["error"]).Contains("sw") && ((string)fields["error"]).Contains("訳せません"), (string)fields["error"]);
+                Check.True(((string)fields["error"]).Contains("sw") && ((string)fields["error"]).Contains("翻訳できません"), (string)fields["error"]);
                 Check.Equal(0, ModelDownload.OffersFor("sw", "ja").Count, "no offers");
                 // 書かれた source が知らない言語なら 400（今までどおり）
                 Check.Equal((400, Translator.BadRequest), ((int, string))(Translate("sw", "ja", "x").Status, (string)Translate("sw", "ja", "x").Fields["error"]), "explicit");

@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using TinyHonyakuRouter.Core;
+using TinyHonyakuRouter.Translation;
 using TinyHonyakuRouter.Util;
 
 namespace TinyHonyakuRouter.Models
@@ -20,7 +21,31 @@ namespace TinyHonyakuRouter.Models
         static bool closed;
 
         /// <summary>試験で差し替える：取得の本体（取得の印は Start が取り、終わったら Work が返す）。</summary>
-        public static Func<string, Action<long, long?>, DownloadCancel, string> Run = ModelDownload.Execute;
+        public static Func<string, Action<long, long?>, DownloadCancel, string> Run = Execute;
+        internal static Action<BrowserTranslation, string, string, Action<long, long?>, DownloadCancel> BrowserSetup;
+
+        static string Execute(string id, Action<long, long?> progress, DownloadCancel cancel)
+        {
+            if (!ModelDownload.IsSetup(id)) return ModelDownload.Execute(id, progress, cancel);
+            var parts = id.Split(':');
+            cancel.Check();
+            if (parts[0] == "browser")
+            {
+                var setup = BrowserSetup ?? throw new DownloadCancelled();
+                setup(BrowserTranslation.For(parts[1]), parts[2], parts[3], progress, cancel);
+            }
+            else
+            {
+                try { LibreRuntime.Acquire(parts[1], parts[2], progress, cancel); }
+                catch (Exception ex) when (!(ex is DownloadError) && !(ex is DownloadCancelled))
+                {
+                    Log.Write("LibreTranslate setup: " + ex);
+                    throw new DownloadError("LibreTranslate setup failed. Check the connection and disk space or choose another engine.");
+                }
+            }
+            cancel.Check();
+            return "Ready";
+        }
         /// <summary>取得が終わった（成功した）とき。GUI がエンジン一覧を更新する。取得のスレッドから呼ぶ。</summary>
         public static event Action Succeeded;
         /// <summary>取得を始めた（true）・終えた（false）とき。GUI のダウンロードのボタンを押せなくする。どのスレッドからも呼ぶ。</summary>
@@ -34,7 +59,10 @@ namespace TinyHonyakuRouter.Models
         /// <summary>offer の JSON（MOD の画面に出す。文は language の言語）。</summary>
         public static JsonObject OfferJson(DownloadOffer offer) => new JsonObject
         {
-            ["id"] = offer.Id, ["engine"] = offer.Engine, ["model"] = offer.Model, ["source"] = offer.Source,
+            ["id"] = offer.Id, ["engine"] = offer.Engine, ["model"] = offer.Model,
+            ["source"] = offer.Id.StartsWith("browser:") ? BrowserTranslation.For(offer.Engine).Product :
+                offer.Id.StartsWith("libre:") && LibreRuntime.Managed ? "LibreTranslate (Router managed)" : offer.Source,
+            ["background"] = true,
             ["size"] = offer.Size, ["destination"] = offer.Destination,
         };
 
@@ -48,6 +76,7 @@ namespace TinyHonyakuRouter.Models
                 return new JsonObject
                 {
                     ["state"] = state, ["id"] = offerId, ["model"] = model, ["done"] = done,
+                    ["percent"] = offerId?.StartsWith("browser:") == true && total == 100 ? (object)done : null,
                     ["total"] = total.HasValue ? (object)total.Value : null, ["message"] = message,
                 };
             }
@@ -168,7 +197,7 @@ namespace TinyHonyakuRouter.Models
                 worker = null;
                 closed = false;
             }
-            Run = ModelDownload.Execute;
+            Run = Execute;
         }
     }
 }

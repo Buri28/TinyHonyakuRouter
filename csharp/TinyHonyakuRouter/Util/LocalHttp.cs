@@ -27,7 +27,7 @@ namespace TinyHonyakuRouter.Util
         /// <summary>依頼を送り、状態コードと本文（maxBytes まで）を返す。body が null なら GET。</summary>
         public static LocalHttpResponse Send(string host, int port, string path, string method, byte[] body,
                                              string contentType, string authorization, int timeoutSeconds,
-                                             int maxBytes = int.MaxValue)
+                                             int maxBytes = int.MaxValue, string cacheControl = null)
         {
             var hostText = host.Contains(":") ? "[" + host + "]" : host;
             var request = (HttpWebRequest)WebRequest.Create($"http://{hostText}:{port}{path}");
@@ -40,6 +40,7 @@ namespace TinyHonyakuRouter.Util
             request.ReadWriteTimeout = timeoutSeconds * 1000;
             request.ContentType = contentType;
             if (authorization != null) request.Headers[HttpRequestHeader.Authorization] = authorization;
+            if (cacheControl != null) request.Headers[HttpRequestHeader.CacheControl] = cacheControl;
             HttpWebResponse response;
             try
             {

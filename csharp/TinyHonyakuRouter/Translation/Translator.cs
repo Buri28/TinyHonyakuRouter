@@ -88,17 +88,20 @@ namespace TinyHonyakuRouter.Translation
             text = (string)request["text"];
             if (Py.HasLoneSurrogate(text) || text.Contains("\0")) return Error(400, BadRequest);
             var auto = source == "auto";
+            // ブラウザー翻訳（Chrome・Edge）は中国語の簡体字・繁体字や英語以外の組を直接訳せる。
+            var browser = BrowserTranslation.For(engine) ??
+                (engine == null ? BrowserTranslation.For((Engines.Selection ?? Settings.LoadDefault())?.Engine) : null);
+            var chrome = browser != null;
             if (!(target == "en" || target == "ja")) return Error(400, BadRequest);
             if (auto)
             {
                 source = Language.Detect(text);
-                // 中国語は日本語にだけ訳す。英語へは、中国語を判定する前と同じく日本語として扱う。
-                if (source == "zh" && target != "ja") source = "ja";
-                // 判定できたがモデルの無い言語：取得を勧めず、訳せないと答える
-                if (NormalizeSource(source) == null) return Error(422, UnsupportedLanguage(source));
+                if (!chrome && source == "zh" && target != "ja") source = "ja";
             }
-            source = NormalizeSource(source);
-            if (source == null) return Error(400, BadRequest);
+            var detected = source;
+            if (chrome && source == "zh") source = auto ? Language.ChineseVariant(text) : "zh-Hans";
+            source = browser?.Normalize(source) ?? NormalizeSource(source);
+            if (source == null) return auto ? Error(422, UnsupportedLanguage(detected)) : Error(400, BadRequest);
 
             if (source == target && auto)
                 return (200, new JsonObject { ["translation"] = Py.Strip(text), ["engine"] = null, ["model"] = null, ["source"] = source });
@@ -119,6 +122,7 @@ namespace TinyHonyakuRouter.Translation
             {
                 // メイン画面で選んでいるエンジン（無ければ保存した選択）。モデルはその翻訳方向を扱えるものに替える（Choose）。
                 var chosen = Engines.Choose(source, target, Engines.Selection);
+                var chromeCandidate = chrome && browser.Supports(source, target);
                 if (chosen == null && ViaEnglish(source, target))
                 {
                     middle = source == "zh" ? ChineseViaEnglish(text) : source;
@@ -126,12 +130,13 @@ namespace TinyHonyakuRouter.Translation
                     // 1段目が無ければ2段目は探さない（止まっている Ollama・MTranServer に聞かない）
                     if (first != null) second = Engines.Choose("en", target, Engines.Selection);
                     if (first != null && second != null) chosen = first;
-                    else if (source != "zh")
+                    else if (source != "zh" && !chromeCandidate)
                         return Error(409, first == null ? ModelMissing(middle) : $"No available engine for en to {target}. "
                                                                                + "Prepare an engine in TinyHonyakuRouter (see /engines)");
                 }
                 if (chosen == null)
                 {
+                    if (chromeCandidate) return Error(409, $"Open {browser.Name} translation setup and prepare this direction.");
                     // 「No available engine」で始めない（MyBeatSaberStats がこの文を見ると、中国語を訳せない Ollama の準備を勧める）。
                     if (source == "zh") return Error(409, ChineseModelMissing);
                     if (target == "en" && source != "ja") return Error(409, ModelMissing(source));
@@ -140,7 +145,7 @@ namespace TinyHonyakuRouter.Translation
                 engine = chosen.Value.Engine;
                 model = chosen.Value.Model;
             }
-            else if (ViaEnglish(source, target) && source != "zh")
+            else if (!chrome && ViaEnglish(source, target) && source != "zh")
             {
                 // 指定のモデルが訳せる段に使い、もう1つの段はいつもの選び方で決める
                 var pairs = Engines.ModelPairs(engine, model);
@@ -181,7 +186,8 @@ namespace TinyHonyakuRouter.Translation
         }
 
         /// <summary>1回の訳（辞書・キャッシュ・エンジンの呼び出し）。応答の source はこの段の source。</summary>
-        static (int Status, JsonObject Fields) Step(object engine, object model, string source, string target, string text, Dictionary dictionary)
+        internal static (int Status, JsonObject Fields) Step(object engine, object model, string source, string target, string text,
+            Dictionary dictionary, bool useCache = true)
         {
             var engineText = text;
             Dictionary<string, string> terms = new Dictionary<string, string>();
@@ -197,7 +203,7 @@ namespace TinyHonyakuRouter.Translation
                 }
                 dictionary = null;
             }
-            var cache = Settings.LoadCache();
+            var cache = useCache ? Settings.LoadCache() : default;
             // 原文に NUL は来ない。目印を付けた原文は、ふつうの訳と別のキーにする（指定訳語を変えても使えるように）。
             var cacheText = terms.Count > 0 ? text + "\0source-terms-v1\0" + engineText : text;
             var key = CacheKey(engine, OpusModels.CacheModel(engine, model), source, target, cacheText);
@@ -224,7 +230,7 @@ namespace TinyHonyakuRouter.Translation
                 }
             }
             var (status, fields) = Engines.Run(engine, model, source, target, engineText,
-                                               terms.Count > 0 && Equals(engine, "ollama") ? prefix : null);
+                                               terms.Count > 0 && Equals(engine, "ollama") ? prefix : null, useCache);
             if (status != 200) return (status, fields);
             var raw = (string)fields["translation"];
             var result = terms.Count > 0 ? Dictionary.RestoreSourceTerms(raw, terms, prefix) : Dictionary.Apply(raw, dictionary);

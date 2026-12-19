@@ -19,13 +19,18 @@ namespace TinyHonyakuRouter.Translation
 
     static class Mtran
     {
+        // API のエラー文（の始まり）。画面では ScreenError が置き換える
+        public const string Unreachable = "MTranServer is not reachable";
+        public const string TokenRejected = "MTranServer rejected the access token";
+        public const string BadUrl = "TINYHONYAKUROUTER_MTRAN_URL must be";
+
         /// <summary>mtran_settings：(ホスト, ポート, トークン, モデルフォルダ)。URL はループバックの http だけ。</summary>
         public static (string Host, int Port, string Token, string ModelDir) Read()
         {
             var url = AppEnv.Get("MTRAN_URL", "http://127.0.0.1:8989");
             if (!TrySplit(url, out var scheme, out var host, out var port) || scheme != "http"
                 || !(host == "127.0.0.1" || host == "localhost" || host == "::1"))
-                throw new MtranException(409, "TINYHONYAKUROUTER_MTRAN_URL must be http://127.0.0.1:<port> or http://localhost:<port>", true);
+                throw new MtranException(409, BadUrl + " http://127.0.0.1:<port> or http://localhost:<port>", true);
             return (host, port, AppEnv.Get("MTRAN_TOKEN", ""), AppEnv.MtranModelRoot);
         }
 
@@ -101,10 +106,10 @@ namespace TinyHonyakuRouter.Translation
             }
             catch (LocalHttpException error)
             {
-                throw new MtranException(502, $"MTranServer is not reachable at {host}:{port}. Start it or check TINYHONYAKUROUTER_MTRAN_URL", error.Refused);
+                throw new MtranException(502, $"{Unreachable} at {host}:{port}. Start it or check TINYHONYAKUROUTER_MTRAN_URL", error.Refused);
             }
             if (response.Status == 401 || response.Status == 403)
-                throw new MtranException(502, "MTranServer rejected the access token. Check TINYHONYAKUROUTER_MTRAN_TOKEN");
+                throw new MtranException(502, TokenRejected + ". Check TINYHONYAKUROUTER_MTRAN_TOKEN");
             if (response.Status != 200) throw new MtranException(502, $"MTranServer returned HTTP {response.Status}");
             if (!parse) return null;
             try { return Json.Parse(LocalHttp.StrictUtf8.GetString(response.Body)); }
